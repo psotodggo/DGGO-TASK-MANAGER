@@ -1,0 +1,602 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated officer account with separate appointment and system role.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "fullName": { "type": "string", "description": "Officer full name" },
+        "email": { "type": "string", "format": "email", "description": "Verified email address" },
+        "normalizedEmail": { "type": "string", "description": "Lowercase trimmed email for duplicate detection" },
+        "appointmentId": { "type": "string", "description": "Document ID in appointments collection" },
+        "appointmentAbbr": { "type": "string", "description": "Appointment abbreviation (e.g., PSO, SOGO 1)" },
+        "contactNumber": { "type": "string", "description": "Optional contact number" },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "DIRECTOR", "STAFF_OFFICER"] },
+        "approvalStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "INACTIVE", "DELETED"] },
+        "previousApprovalStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "INACTIVE", "DELETED"] },
+        "removedFromActiveList": { "type": "boolean", "description": "True when officer is removed from active operational lists" },
+        "themeMode": { "type": "string", "enum": ["LIGHT", "DARK", "SYSTEM"] },
+        "approvedBy": { "type": "string", "description": "UID or email of approving Super Admin" },
+        "rejectionReason": { "type": "string", "description": "Optional administrative reason on rejection" },
+        "deactivationReason": { "type": "string", "description": "Optional administrative reason on deactivation" },
+        "deactivatedByUid": { "type": "string", "description": "UID of Super Admin who deactivated account" },
+        "deactivatedByName": { "type": "string", "description": "Name of Super Admin who deactivated account" },
+        "deactivatedByAbbr": { "type": "string", "description": "Appointment of Super Admin who deactivated account" },
+        "deactivatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of deactivation" },
+        "reactivatedByUid": { "type": "string", "description": "UID of Super Admin who reactivated account" },
+        "reactivatedByName": { "type": "string", "description": "Name of Super Admin who reactivated account" },
+        "reactivatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of reactivation" },
+        "lastLoginAt": { "type": "string", "format": "date-time", "description": "Server timestamp of most recent sign-in" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "approvedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "fullName", "email", "appointmentId", "appointmentAbbr", "role", "approvalStatus", "themeMode", "createdAt", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Official Directorate of Ground Operations appointment.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "abbreviation": { "type": "string" },
+        "category": { "type": "string", "enum": ["SENIOR_MGMT", "STAFF_OFFICERS", "RECRUITING", "PERSONAL_STAFF"] },
+        "sortOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "abbreviation", "category", "sortOrder", "active", "createdAt", "updatedAt"]
+    },
+    "Kra": {
+      "title": "Kra",
+      "description": "Key Result Area category (KRA 1 through KRA 8).",
+      "type": "object",
+      "properties": {
+        "kraNumber": { "type": "integer" },
+        "code": { "type": "string" },
+        "title": { "type": "string" },
+        "focusDescription": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kraNumber", "code", "title", "focusDescription", "active", "createdAt", "updatedAt"]
+    },
+    "TaskCounter": {
+      "title": "TaskCounter",
+      "description": "Atomic sequential counter for TSK-N task IDs.",
+      "type": "object",
+      "properties": {
+        "nextValue": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nextValue", "updatedAt"]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "Single authoritative organizational task record supporting shared appointments and single progress percentage.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "kraId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "assignedAppointmentIds": { "type": "array" },
+        "supportingOfficerIds": { "type": "array" },
+        "dateAssigned": { "type": "string" },
+        "originalTargetDate": { "type": "string" },
+        "activeTargetDate": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "expectedOutput": { "type": "string" },
+        "evidenceRequired": { "type": "string" },
+        "remarksInstructions": { "type": "string" },
+        "progressPercentage": { "type": "integer" },
+        "status": { "type": "string", "enum": ["NOT_STARTED", "IN_PROGRESS", "PENDING", "ON_HOLD", "BLOCKED", "COMPLETED"] },
+        "ragStatus": { "type": "string", "enum": ["GREEN", "AMBER", "RED"] },
+        "archived": { "type": "boolean" },
+        "officerReportedComplete": { "type": "boolean" },
+        "version": { "type": "integer" },
+        "createdBy": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "completionByUid": { "type": "string" },
+        "completionByName": { "type": "string" },
+        "completionByAbbr": { "type": "string" },
+        "completionRemarks": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "kraId", "title", "description", "assignedAppointmentIds", "supportingOfficerIds", "dateAssigned", "originalTargetDate", "activeTargetDate", "priority", "expectedOutput", "evidenceRequired", "remarksInstructions", "progressPercentage", "status", "ragStatus", "archived", "officerReportedComplete", "version", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "ProgressHistory": {
+      "title": "ProgressHistory",
+      "description": "Immutable historical log of progress updates, official completions, and reopen events.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "previousProgress": { "type": "integer" },
+        "newProgress": { "type": "integer" },
+        "previousStatus": { "type": "string" },
+        "newStatus": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "updatedByName": { "type": "string" },
+        "updatedByAppointment": { "type": "string" },
+        "entryType": { "type": "string", "enum": ["CREATED", "PROGRESS", "STATUS_CHANGE", "OFFICIAL_COMPLETION", "REOPENED"] },
+        "workCompleted": { "type": "string" },
+        "outstandingWork": { "type": "string" },
+        "progressRemarks": { "type": "string" },
+        "nextAction": { "type": "string" },
+        "supportingEvidenceNote": { "type": "string" },
+        "versionAtWrite": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "previousProgress", "newProgress", "previousStatus", "newStatus", "updatedByUid", "updatedByName", "updatedByAppointment", "entryType", "versionAtWrite", "createdAt"]
+    },
+    "FeedbackItem": {
+      "title": "FeedbackItem",
+      "description": "Immutable feedback record separate from progress updates.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "text": { "type": "string" },
+        "submittedByUid": { "type": "string" },
+        "submittedByName": { "type": "string" },
+        "submittedByAppointment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "text", "submittedByUid", "submittedByName", "submittedByAppointment", "createdAt"]
+    },
+    "DeadlineExtension": {
+      "title": "DeadlineExtension",
+      "description": "Deadline extension request and Super Admin decision history.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "currentTargetDate": { "type": "string" },
+        "requestedTargetDate": { "type": "string" },
+        "reason": { "type": "string" },
+        "outstandingWork": { "type": "string" },
+        "proposedPlan": { "type": "string" },
+        "requestedByUid": { "type": "string" },
+        "requestedByName": { "type": "string" },
+        "requestedByAppointment": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "CLARIFICATION_REQUESTED"] },
+        "decisionByUid": { "type": "string" },
+        "decisionByName": { "type": "string" },
+        "decisionByAbbr": { "type": "string" },
+        "decisionRemarks": { "type": "string" },
+        "decidedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "currentTargetDate", "requestedTargetDate", "reason", "requestedByUid", "requestedByName", "requestedByAppointment", "status", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Targeted real-time in-app notification record.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string" },
+        "taskId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorAppointment": { "type": "string" },
+        "activityType": { "type": "string" },
+        "previousProgress": { "type": "integer" },
+        "newProgress": { "type": "integer" },
+        "summary": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "eventType": { "type": "string" },
+        "channelId": { "type": "string" },
+        "relatedMessageId": { "type": "string" },
+        "relatedDocumentId": { "type": "string" },
+        "deepLink": { "type": "string" },
+        "deliveryStatus": { "type": "string", "enum": ["PENDING", "SENT", "DELIVERED", "READ", "FAILED", "SKIPPED"] },
+        "idempotencyKey": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "readAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "taskId", "taskTitle", "actorUid", "actorName", "actorAppointment", "activityType", "summary", "readFlag", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable organizational audit trail entry visible only to Super Admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "appointment": { "type": "string" },
+        "taskId": { "type": "string" },
+        "actionType": { "type": "string" },
+        "previousValue": { "type": "string" },
+        "newValue": { "type": "string" },
+        "referenceInfo": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "email", "appointment", "taskId", "actionType", "previousValue", "newValue", "referenceInfo", "createdAt"]
+    },
+    "ImportBatch": {
+      "title": "ImportBatch",
+      "description": "Record of an official document import batch reviewed and published by DGGO/PSO.",
+      "type": "object",
+      "properties": {
+        "fileName": { "type": "string" },
+        "fileType": { "type": "string" },
+        "totalExtracted": { "type": "integer" },
+        "publishedCount": { "type": "integer" },
+        "errorNotes": { "type": "string" },
+        "status": { "type": "string", "enum": ["PUBLISHED", "REVIEWED", "FAILED"] },
+        "uploadedByUid": { "type": "string" },
+        "uploadedByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fileName", "fileType", "totalExtracted", "publishedCount", "status", "uploadedByUid", "uploadedByName", "createdAt"]
+    },
+    "UploadedDocument": {
+      "title": "UploadedDocument",
+      "description": "Metadata record of an uploaded official task document or supporting evidence.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "category": { "type": "string", "enum": ["OFFICIAL_IMPORT", "SUPPORTING_EVIDENCE"] },
+        "storageNote": { "type": "string" },
+        "uploadedByUid": { "type": "string" },
+        "uploadedByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "fileName", "mimeType", "sizeBytes", "category", "uploadedByUid", "uploadedByName", "createdAt"]
+    },
+    "ApplicationSettings": {
+      "title": "ApplicationSettings",
+      "description": "Global DGGO Task Manager configuration and distribution metadata.",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string" },
+        "orgName": { "type": "string" },
+        "releaseVersion": { "type": "string" },
+        "releaseDate": { "type": "string" },
+        "apkDownloadUrl": { "type": "string" },
+        "webAppUrl": { "type": "string" },
+        "notes": { "type": "string" },
+        "seededOfficialData": { "type": "boolean" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appName", "orgName", "releaseVersion", "releaseDate", "apkDownloadUrl", "webAppUrl", "notes", "seededOfficialData", "updatedBy", "updatedAt"]
+    },
+    "UserDirectoryEntry": {
+      "title": "UserDirectoryEntry",
+      "description": "Non-PII directory entry of officers for internal messaging recipient selection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "appointmentId": { "type": "string" },
+        "appointmentAbbr": { "type": "string" },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "DIRECTOR", "STAFF_OFFICER"] },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "email", "appointmentId", "appointmentAbbr", "role", "active", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Thread container for private direct, group, or announcement conversations.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["DIRECT", "GROUP", "ANNOUNCEMENT"] },
+        "participantUids": { "type": "array" },
+        "appointmentIds": { "type": "array" },
+        "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdByAppointment": { "type": "string" },
+        "lastMessagePreview": { "type": "string" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subject", "messageType", "participantUids", "appointmentIds", "createdByUid", "createdByName", "createdByAppointment", "lastMessagePreview", "lastMessageAt", "messageCount", "createdAt", "updatedAt"]
+    },
+    "MessageRecord": {
+      "title": "MessageRecord",
+      "description": "Single normalized immutable message record stored once per send.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderAppointment": { "type": "string" },
+        "recipientUids": { "type": "array" },
+        "targetAppointmentIds": { "type": "array" },
+        "subject": { "type": "string" },
+        "body": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["DIRECT", "GROUP", "ANNOUNCEMENT"] },
+        "attachmentIds": { "type": "array" },
+        "attachmentSummary": { "type": "string" },
+        "replyToMessageId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["conversationId", "senderUid", "senderName", "senderAppointment", "recipientUids", "targetAppointmentIds", "subject", "body", "messageType", "attachmentIds", "attachmentSummary", "replyToMessageId", "createdAt"]
+    },
+    "MessageRecipient": {
+      "title": "MessageRecipient",
+      "description": "Per-recipient delivery and read-receipt record keyed deterministically as messageId_recipientUid.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "recipientUid": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderAppointment": { "type": "string" },
+        "subject": { "type": "string" },
+        "messagePreview": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["DIRECT", "GROUP", "ANNOUNCEMENT"] },
+        "deliveryStatus": { "type": "string", "enum": ["DELIVERED", "READ"] },
+        "readFlag": { "type": "boolean" },
+        "readAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "conversationId", "recipientUid", "senderUid", "senderName", "senderAppointment", "subject", "messagePreview", "messageType", "deliveryStatus", "readFlag", "createdAt", "updatedAt"]
+    },
+    "MessageAttachment": {
+      "title": "MessageAttachment",
+      "description": "Scoped attachment metadata for internal messages (binary storage requires Firebase Storage).",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "uploadedByUid": { "type": "string" },
+        "allowedUids": { "type": "array" },
+        "storageNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "conversationId", "fileName", "mimeType", "sizeBytes", "uploadedByUid", "allowedUids", "storageNote", "createdAt"]
+    },
+    "MessageNotification": {
+      "title": "MessageNotification",
+      "description": "Deduplicated in-app notification record triggered by an internal message.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string" },
+        "messageId": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderAppointment": { "type": "string" },
+        "subject": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["DIRECT", "GROUP", "ANNOUNCEMENT"] },
+        "summary": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "messageId", "conversationId", "senderUid", "senderName", "senderAppointment", "subject", "messageType", "summary", "readFlag", "createdAt", "updatedAt"]
+    },
+    "UserDevice": {
+      "title": "UserDevice",
+      "description": "Private FCM device registration token scoped strictly to its owning user.",
+      "type": "object",
+      "properties": {
+        "fcmToken": { "type": "string" },
+        "platform": { "type": "string", "enum": ["android", "web"] },
+        "deviceName": { "type": "string" },
+        "isActive": { "type": "boolean" },
+        "notificationPermissionStatus": { "type": "string", "enum": ["GRANTED", "DENIED", "NOT_REQUIRED", "UNKNOWN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fcmToken", "platform", "deviceName", "isActive", "notificationPermissionStatus", "createdAt", "lastUpdatedAt"]
+    },
+    "NotificationPreferences": {
+      "title": "NotificationPreferences",
+      "description": "Per-user push notification channel, sound, privacy, and reminder preferences.",
+      "type": "object",
+      "properties": {
+        "pushEnabled": { "type": "boolean" },
+        "taskUpdatesEnabled": { "type": "boolean" },
+        "progressUpdatesEnabled": { "type": "boolean" },
+        "deadlineRemindersEnabled": { "type": "boolean" },
+        "messagesEnabled": { "type": "boolean" },
+        "announcementsEnabled": { "type": "boolean" },
+        "adminUpdatesEnabled": { "type": "boolean" },
+        "vibrationEnabled": { "type": "boolean" },
+        "soundPreference": { "type": "string", "enum": ["DEFAULT", "SUBTLE", "SILENT"] },
+        "hideLockScreenContent": { "type": "boolean" },
+        "reminderDays": { "type": "array" },
+        "mandatorySecurityEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pushEnabled", "taskUpdatesEnabled", "progressUpdatesEnabled", "deadlineRemindersEnabled", "messagesEnabled", "announcementsEnabled", "adminUpdatesEnabled", "vibrationEnabled", "soundPreference", "hideLockScreenContent", "reminderDays", "mandatorySecurityEnabled", "updatedAt"]
+    },
+    "TestNotificationRequest": {
+      "title": "TestNotificationRequest",
+      "description": "Queued request processed by Cloud Functions to dispatch a real FCM test push to the requester's devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "SENT", "FAILED", "NO_DEVICES"] },
+        "resultMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "status", "createdAt", "updatedAt"]
+    },
+    "RegistrationApplication": {
+      "title": "RegistrationApplication",
+      "description": "Chronological history of officer registration and re-application attempts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "normalizedEmail": { "type": "string" },
+        "fullName": { "type": "string" },
+        "appointmentId": { "type": "string" },
+        "appointmentAbbr": { "type": "string" },
+        "contactNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "attemptNumber": { "type": "integer" },
+        "isResubmission": { "type": "boolean" },
+        "rejectionReason": { "type": "string" },
+        "reviewedByUid": { "type": "string" },
+        "reviewedByName": { "type": "string" },
+        "reviewedByAbbr": { "type": "string" },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "normalizedEmail", "fullName", "appointmentId", "appointmentAbbr", "status", "attemptNumber", "isResubmission", "createdAt", "updatedAt"]
+    },
+    "UserDeletionRequest": {
+      "title": "UserDeletionRequest",
+      "description": "Queued permanent deletion request processed by Cloud Functions with strict DELETE confirmation.",
+      "type": "object",
+      "properties": {
+        "targetUserId": { "type": "string" },
+        "targetName": { "type": "string" },
+        "targetEmail": { "type": "string" },
+        "targetAppointmentId": { "type": "string" },
+        "targetAppointmentAbbr": { "type": "string" },
+        "confirmationText": { "type": "string" },
+        "requestedByUid": { "type": "string" },
+        "requestedByName": { "type": "string" },
+        "requestedByAbbr": { "type": "string" },
+        "hasHistoricalRecords": { "type": "boolean" },
+        "recordBreakdown": { "type": "array" },
+        "status": { "type": "string", "enum": ["PENDING", "PROCESSING", "COMPLETED", "PARTIAL", "FAILED"] },
+        "errorNote": { "type": "string" },
+        "authDeleted": { "type": "boolean" },
+        "personalDataRemoved": { "type": "boolean" },
+        "recordsAnonymized": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetUserId", "targetName", "targetEmail", "targetAppointmentId", "targetAppointmentAbbr", "confirmationText", "requestedByUid", "requestedByName", "requestedByAbbr", "hasHistoricalRecords", "recordBreakdown", "status", "authDeleted", "personalDataRemoved", "recordsAnonymized", "createdAt", "updatedAt"]
+    },
+    "DeletedAccountRecord": {
+      "title": "DeletedAccountRecord",
+      "description": "Authorized minimal audit summary of a deleted account with no private contact info or tokens.",
+      "type": "object",
+      "properties": {
+        "targetUserId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "appointmentAbbr": { "type": "string" },
+        "previousRole": { "type": "string" },
+        "deletedByUid": { "type": "string" },
+        "deletedByName": { "type": "string" },
+        "deletedByAbbr": { "type": "string" },
+        "deletionStatus": { "type": "string", "enum": ["PENDING_AUTH_DELETION", "COMPLETED", "PARTIAL", "FAILED"] },
+        "officialRecordsRetained": { "type": "boolean" },
+        "retainedSummary": { "type": "string" },
+        "erasedSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetUserId", "displayName", "appointmentAbbr", "previousRole", "deletedByUid", "deletedByName", "deletedByAbbr", "deletionStatus", "officialRecordsRetained", "retainedSummary", "erasedSummary", "createdAt"]
+    },
+    "TaskOfficialInstruction": {
+      "title": "TaskOfficialInstruction",
+      "description": "Immutable DGGO-only official instruction scoped to a specific task and its active assigned officers.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "kraCode": { "type": "string" },
+        "senderUserId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderAppointment": { "type": "string" },
+        "recipientUserIds": { "type": "array" },
+        "recipientAppointments": { "type": "array" },
+        "subject": { "type": "string" },
+        "instructionBody": { "type": "string" },
+        "attachmentSummary": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "taskTitle", "kraCode", "senderUserId", "senderName", "senderAppointment", "recipientUserIds", "recipientAppointments", "subject", "instructionBody", "status", "createdAt", "updatedAt"]
+    },
+    "InstructionRecipientStatus": {
+      "title": "InstructionRecipientStatus",
+      "description": "Per-recipient read and acknowledgement record for a DGGO Official Instruction.",
+      "type": "object",
+      "properties": {
+        "instructionId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "senderUserId": { "type": "string" },
+        "recipientUserId": { "type": "string" },
+        "recipientName": { "type": "string" },
+        "recipientAppointment": { "type": "string" },
+        "isRead": { "type": "boolean" },
+        "readAt": { "type": "string", "format": "date-time" },
+        "isAcknowledged": { "type": "boolean" },
+        "acknowledgedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["instructionId", "taskId", "senderUserId", "recipientUserId", "recipientName", "recipientAppointment", "isRead", "isAcknowledged", "updatedAt"]
+    },
+    "InstructionResponse": {
+      "title": "InstructionResponse",
+      "description": "Immutable response linked to a DGGO Official Instruction.",
+      "type": "object",
+      "properties": {
+        "instructionId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "senderUserId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderAppointment": { "type": "string" },
+        "body": { "type": "string" },
+        "recipientUserIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["instructionId", "taskId", "senderUserId", "senderName", "senderAppointment", "body", "recipientUserIds", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profiles, roles, approval status, and theme preferences." },
+    "/userDirectory/{userId}": { "schema": { "$ref": "#/entities/UserDirectoryEntry" }, "description": "Minimal approved directory for recipient search." },
+    "/appointments/{appointmentId}": { "schema": { "$ref": "#/entities/Appointment" }, "description": "Official DGGO appointments managed dynamically." },
+    "/kras/{kraId}": { "schema": { "$ref": "#/entities/Kra" }, "description": "KRA 1-8 categories." },
+    "/counters/{counterId}": { "schema": { "$ref": "#/entities/TaskCounter" }, "description": "Atomic sequential counter for TSK-N IDs." },
+    "/tasks/{docId}": { "schema": { "$ref": "#/entities/TaskItem" }, "description": "Authoritative task records (one per TSK-N ID)." },
+    "/progressHistory/{historyId}": { "schema": { "$ref": "#/entities/ProgressHistory" }, "description": "Immutable progress & completion history." },
+    "/feedback/{feedbackId}": { "schema": { "$ref": "#/entities/FeedbackItem" }, "description": "Immutable task feedback entries." },
+    "/deadlineExtensions/{extensionId}": { "schema": { "$ref": "#/entities/DeadlineExtension" }, "description": "Deadline extension requests and decisions." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/AppNotification" }, "description": "Targeted user notifications." },
+    "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable audit logs for Super Admins." },
+    "/importBatches/{batchId}": { "schema": { "$ref": "#/entities/ImportBatch" }, "description": "Official document import history." },
+    "/uploadedDocuments/{docId}": { "schema": { "$ref": "#/entities/UploadedDocument" }, "description": "Uploaded document metadata records." },
+    "/applicationSettings/{settingId}": { "schema": { "$ref": "#/entities/ApplicationSettings" }, "description": "App settings and distribution info." },
+    "/conversations/{conversationId}": { "schema": { "$ref": "#/entities/Conversation" }, "description": "Private conversation threads." },
+    "/messages/{messageId}": { "schema": { "$ref": "#/entities/MessageRecord" }, "description": "Normalized immutable internal messages." },
+    "/messageRecipients/{docId}": { "schema": { "$ref": "#/entities/MessageRecipient" }, "description": "Per-recipient inbox & read receipts." },
+    "/messageAttachments/{attachmentId}": { "schema": { "$ref": "#/entities/MessageAttachment" }, "description": "Scoped message attachment metadata." },
+    "/messageNotifications/{notifId}": { "schema": { "$ref": "#/entities/MessageNotification" }, "description": "Deduplicated message notifications." },
+    "/users/{userId}/devices/{deviceId}": { "schema": { "$ref": "#/entities/UserDevice" }, "description": "Owner-only FCM device registration tokens." },
+    "/users/{userId}/notificationSettings/{settingId}": { "schema": { "$ref": "#/entities/NotificationPreferences" }, "description": "Owner-only push notification preferences." },
+    "/testNotificationRequests/{reqId}": { "schema": { "$ref": "#/entities/TestNotificationRequest" }, "description": "Backend FCM test push requests." },
+    "/registrationApplications/{appId}": { "schema": { "$ref": "#/entities/RegistrationApplication" }, "description": "Chronological registration & re-application history." },
+    "/userDeletionRequests/{reqId}": { "schema": { "$ref": "#/entities/UserDeletionRequest" }, "description": "Queued permanent user deletion requests for Cloud Functions." },
+    "/deletedAccountRecords/{recordId}": { "schema": { "$ref": "#/entities/DeletedAccountRecord" }, "description": "Authorized minimal deleted account audit records." },
+    "/taskOfficialInstructions/{instructionId}": { "schema": { "$ref": "#/entities/TaskOfficialInstruction" }, "description": "DGGO-only immutable task-specific official instructions." },
+    "/taskOfficialInstructions/{instructionId}/recipientStatuses/{recipientUid}": { "schema": { "$ref": "#/entities/InstructionRecipientStatus" }, "description": "Per-recipient read and acknowledgement state." },
+    "/taskOfficialInstructions/{instructionId}/responses/{responseId}": { "schema": { "$ref": "#/entities/InstructionResponse" }, "description": "Immutable responses linked to a DGGO official instruction." }
+  }
+}

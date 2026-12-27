@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">DGGO Task Manager</string>
+    <string name="default_notification_channel_id" translatable="false">general_updates</string>
+</resources>

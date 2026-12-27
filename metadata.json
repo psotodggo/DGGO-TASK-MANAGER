@@ -1,0 +1,6 @@
+{
+  "name": "DGGO Task Manager",
+  "description": "Directorate of Ground Operations task management app with KRA 1–8 monitoring, shared task progress, official completion verification, deadline extensions, and reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

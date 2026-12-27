@@ -1,0 +1,1147 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // Verified one-time bootstrap PSO Super Admin account
+    function isBootstrapAdmin() {
+      return isSignedIn() &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        'email' in request.auth.token &&
+        request.auth.token.email == 'psotodggo@gmail.com';
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+    function userExists() {
+      return isSignedIn() && exists(userPath(request.auth.uid));
+    }
+    function myUser() {
+      return get(userPath(request.auth.uid)).data;
+    }
+
+    function isApprovedUser() {
+      return isSignedIn() && (
+        (isBootstrapAdmin() && (!userExists() || (myUser().approvalStatus != 'INACTIVE' && myUser().approvalStatus != 'DELETED'))) ||
+        (userExists() && myUser().approvalStatus == 'APPROVED')
+      );
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        (isBootstrapAdmin() && (!userExists() || (myUser().approvalStatus != 'INACTIVE' && myUser().approvalStatus != 'DELETED'))) ||
+        (userExists() && myUser().approvalStatus == 'APPROVED' && myUser().role == 'SUPER_ADMIN')
+      );
+    }
+
+    // Equal DGGO & PSO Command authority for Task-Specific Official Instructions
+    // Ordinary Directors, Staff Officers, and all other roles are strictly DENIED
+    function isDggoOrPso() {
+      return isSignedIn() && (
+        (isBootstrapAdmin() && (!userExists() || (myUser().approvalStatus != 'INACTIVE' && myUser().approvalStatus != 'DELETED' && myUser().get('removedFromActiveList', false) != true))) ||
+        (userExists() &&
+          myUser().approvalStatus == 'APPROVED' &&
+          myUser().get('removedFromActiveList', false) != true &&
+          myUser().role == 'SUPER_ADMIN' &&
+          myUser().appointmentId in ['DGGO', 'PSO'])
+      );
+    }
+
+    function myOfficialCommandAppt() {
+      return (isBootstrapAdmin() && !userExists()) ? 'PSO' : myUser().appointmentId;
+    }
+
+    function isAssignedToTask(taskData) {
+      return isApprovedUser() && userExists() && (
+        (myUser().appointmentId in taskData.assignedAppointmentIds) ||
+        (request.auth.uid in taskData.supportingOfficerIds)
+      );
+    }
+
+    // --- Schema Validators ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('normalizedEmail' in data) || (data.normalizedEmail is string && data.normalizedEmail.size() <= 160)) &&
+        data.appointmentId is string && data.appointmentId.size() >= 1 && data.appointmentId.size() <= 64 &&
+        data.appointmentAbbr is string && data.appointmentAbbr.size() >= 1 && data.appointmentAbbr.size() <= 40 &&
+        (!('contactNumber' in data) || (data.contactNumber is string && data.contactNumber.size() <= 30)) &&
+        data.role in ['SUPER_ADMIN', 'DIRECTOR', 'STAFF_OFFICER'] &&
+        data.approvalStatus in ['PENDING', 'APPROVED', 'REJECTED', 'INACTIVE', 'DELETED'] &&
+        (!('previousApprovalStatus' in data) || data.previousApprovalStatus in ['PENDING', 'APPROVED', 'REJECTED', 'INACTIVE', 'DELETED']) &&
+        (!('removedFromActiveList' in data) || data.removedFromActiveList is bool) &&
+        data.themeMode in ['LIGHT', 'DARK', 'SYSTEM'] &&
+        (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() <= 160)) &&
+        (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 500)) &&
+        (!('deactivationReason' in data) || (data.deactivationReason is string && data.deactivationReason.size() <= 500)) &&
+        (!('deactivatedByUid' in data) || (data.deactivatedByUid is string && data.deactivatedByUid.size() <= 128)) &&
+        (!('deactivatedByName' in data) || (data.deactivatedByName is string && data.deactivatedByName.size() <= 120)) &&
+        (!('deactivatedByAbbr' in data) || (data.deactivatedByAbbr is string && data.deactivatedByAbbr.size() <= 40)) &&
+        (!('deactivatedAt' in data) || isValidTimestamp(data.deactivatedAt)) &&
+        (!('reactivatedByUid' in data) || (data.reactivatedByUid is string && data.reactivatedByUid.size() <= 128)) &&
+        (!('reactivatedByName' in data) || (data.reactivatedByName is string && data.reactivatedByName.size() <= 120)) &&
+        (!('reactivatedAt' in data) || isValidTimestamp(data.reactivatedAt)) &&
+        (!('lastLoginAt' in data) || isValidTimestamp(data.lastLoginAt)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        (!('approvedAt' in data) || isValidTimestamp(data.approvedAt));
+    }
+
+    function isValidAppointment(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 140 &&
+        data.abbreviation is string && data.abbreviation.size() >= 1 && data.abbreviation.size() <= 40 &&
+        data.category in ['SENIOR_MGMT', 'STAFF_OFFICERS', 'RECRUITING', 'PERSONAL_STAFF'] &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidKra(data) {
+      return data.kraNumber is int && data.kraNumber >= 1 && data.kraNumber <= 20 &&
+        data.code is string && data.code.size() >= 3 && data.code.size() <= 20 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.focusDescription is string && data.focusDescription.size() <= 1000 &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCounter(data) {
+      return data.nextValue is int && data.nextValue >= 1 && data.nextValue <= 10000000 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTask(data) {
+      return data.taskId is string && data.taskId.matches('^TSK-[0-9]+$') && data.taskId.size() <= 20 &&
+        data.kraId is string && data.kraId.size() >= 1 && data.kraId.size() <= 40 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 240 &&
+        data.description is string && data.description.size() >= 2 && data.description.size() <= 4000 &&
+        data.assignedAppointmentIds is list && data.assignedAppointmentIds.size() <= 25 &&
+        (data.assignedAppointmentIds.size() == 0 || data.assignedAppointmentIds[0] is string) &&
+        data.supportingOfficerIds is list && data.supportingOfficerIds.size() <= 30 &&
+        (data.supportingOfficerIds.size() == 0 || data.supportingOfficerIds[0] is string) &&
+        data.dateAssigned is string && data.dateAssigned.size() <= 20 &&
+        data.originalTargetDate is string && data.originalTargetDate.size() <= 20 &&
+        data.activeTargetDate is string && data.activeTargetDate.size() <= 20 &&
+        data.priority in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] &&
+        data.expectedOutput is string && data.expectedOutput.size() <= 1000 &&
+        data.evidenceRequired is string && data.evidenceRequired.size() <= 1000 &&
+        data.remarksInstructions is string && data.remarksInstructions.size() <= 2000 &&
+        data.progressPercentage is int && data.progressPercentage >= 0 && data.progressPercentage <= 100 &&
+        data.status in ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'BLOCKED', 'COMPLETED'] &&
+        data.ragStatus in ['GREEN', 'AMBER', 'RED'] &&
+        data.archived is bool &&
+        data.officerReportedComplete is bool &&
+        data.version is int && data.version >= 1 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        (!('completionByUid' in data) || (data.completionByUid is string && data.completionByUid.size() <= 128)) &&
+        (!('completionByName' in data) || (data.completionByName is string && data.completionByName.size() <= 120)) &&
+        (!('completionByAbbr' in data) || (data.completionByAbbr is string && data.completionByAbbr.size() <= 40)) &&
+        (!('completionRemarks' in data) || (data.completionRemarks is string && data.completionRemarks.size() <= 1000)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        (!('completedAt' in data) || isValidTimestamp(data.completedAt));
+    }
+
+    function isValidProgressHistory(data) {
+      return data.taskId is string && data.taskId.matches('^TSK-[0-9]+$') &&
+        data.previousProgress is int && data.previousProgress >= 0 && data.previousProgress <= 100 &&
+        data.newProgress is int && data.newProgress >= 0 && data.newProgress <= 100 &&
+        data.previousStatus in ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'BLOCKED', 'COMPLETED'] &&
+        data.newStatus in ['NOT_STARTED', 'IN_PROGRESS', 'PENDING', 'ON_HOLD', 'BLOCKED', 'COMPLETED'] &&
+        data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+        data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 120 &&
+        data.updatedByAppointment is string && data.updatedByAppointment.size() >= 1 && data.updatedByAppointment.size() <= 40 &&
+        data.entryType in ['CREATED', 'PROGRESS', 'STATUS_CHANGE', 'OFFICIAL_COMPLETION', 'REOPENED'] &&
+        (!('workCompleted' in data) || (data.workCompleted is string && data.workCompleted.size() <= 2000)) &&
+        (!('outstandingWork' in data) || (data.outstandingWork is string && data.outstandingWork.size() <= 2000)) &&
+        (!('progressRemarks' in data) || (data.progressRemarks is string && data.progressRemarks.size() <= 2000)) &&
+        (!('nextAction' in data) || (data.nextAction is string && data.nextAction.size() <= 2000)) &&
+        (!('supportingEvidenceNote' in data) || (data.supportingEvidenceNote is string && data.supportingEvidenceNote.size() <= 1000)) &&
+        data.versionAtWrite is int && data.versionAtWrite >= 1 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidFeedback(data) {
+      return data.taskId is string && data.taskId.matches('^TSK-[0-9]+$') &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        data.submittedByUid is string && data.submittedByUid.size() >= 1 && data.submittedByUid.size() <= 128 &&
+        data.submittedByName is string && data.submittedByName.size() >= 1 && data.submittedByName.size() <= 120 &&
+        data.submittedByAppointment is string && data.submittedByAppointment.size() >= 1 && data.submittedByAppointment.size() <= 40 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidExtension(data) {
+      return data.taskId is string && data.taskId.matches('^TSK-[0-9]+$') &&
+        data.currentTargetDate is string && data.currentTargetDate.size() <= 20 &&
+        data.requestedTargetDate is string && data.requestedTargetDate.size() >= 4 && data.requestedTargetDate.size() <= 20 &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 1500 &&
+        (!('outstandingWork' in data) || (data.outstandingWork is string && data.outstandingWork.size() <= 1500)) &&
+        (!('proposedPlan' in data) || (data.proposedPlan is string && data.proposedPlan.size() <= 1500)) &&
+        data.requestedByUid is string && data.requestedByUid.size() >= 1 && data.requestedByUid.size() <= 128 &&
+        data.requestedByName is string && data.requestedByName.size() >= 1 && data.requestedByName.size() <= 120 &&
+        data.requestedByAppointment is string && data.requestedByAppointment.size() >= 1 && data.requestedByAppointment.size() <= 40 &&
+        data.status in ['PENDING', 'APPROVED', 'REJECTED', 'CLARIFICATION_REQUESTED'] &&
+        (!('decisionByUid' in data) || (data.decisionByUid is string && data.decisionByUid.size() <= 128)) &&
+        (!('decisionByName' in data) || (data.decisionByName is string && data.decisionByName.size() <= 120)) &&
+        (!('decisionByAbbr' in data) || (data.decisionByAbbr is string && data.decisionByAbbr.size() <= 40)) &&
+        (!('decisionRemarks' in data) || (data.decisionRemarks is string && data.decisionRemarks.size() <= 1500)) &&
+        (!('decidedAt' in data) || isValidTimestamp(data.decidedAt)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.recipientUid is string && data.recipientUid.size() >= 1 && data.recipientUid.size() <= 128 &&
+        data.taskId is string && data.taskId.size() <= 40 &&
+        data.taskTitle is string && data.taskTitle.size() <= 240 &&
+        data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120 &&
+        data.actorAppointment is string && data.actorAppointment.size() <= 40 &&
+        data.activityType is string && data.activityType.size() >= 1 && data.activityType.size() <= 60 &&
+        (!('previousProgress' in data) || (data.previousProgress is int && data.previousProgress >= 0 && data.previousProgress <= 100)) &&
+        (!('newProgress' in data) || (data.newProgress is int && data.newProgress >= 0 && data.newProgress <= 100)) &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 600 &&
+        (!('title' in data) || (data.title is string && data.title.size() <= 200)) &&
+        (!('body' in data) || (data.body is string && data.body.size() <= 600)) &&
+        (!('eventType' in data) || (data.eventType is string && data.eventType.size() <= 60)) &&
+        (!('channelId' in data) || (data.channelId is string && data.channelId.size() <= 60)) &&
+        (!('relatedMessageId' in data) || (data.relatedMessageId is string && data.relatedMessageId.size() <= 128)) &&
+        (!('relatedDocumentId' in data) || (data.relatedDocumentId is string && data.relatedDocumentId.size() <= 128)) &&
+        (!('deepLink' in data) || (data.deepLink is string && data.deepLink.size() <= 300)) &&
+        (!('deliveryStatus' in data) || data.deliveryStatus in ['PENDING', 'SENT', 'DELIVERED', 'READ', 'FAILED', 'SKIPPED']) &&
+        (!('idempotencyKey' in data) || (data.idempotencyKey is string && data.idempotencyKey.size() <= 180)) &&
+        data.readFlag is bool &&
+        (!('readAt' in data) || isValidTimestamp(data.readAt)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.appointment is string && data.appointment.size() <= 40 &&
+        data.taskId is string && data.taskId.size() <= 64 &&
+        data.actionType is string && data.actionType.size() >= 1 && data.actionType.size() <= 80 &&
+        data.previousValue is string && data.previousValue.size() <= 1000 &&
+        data.newValue is string && data.newValue.size() <= 1000 &&
+        data.referenceInfo is string && data.referenceInfo.size() <= 1000 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidImportBatch(data) {
+      return data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240 &&
+        data.fileType is string && data.fileType.size() >= 1 && data.fileType.size() <= 40 &&
+        data.totalExtracted is int && data.totalExtracted >= 0 && data.totalExtracted <= 1000 &&
+        data.publishedCount is int && data.publishedCount >= 0 && data.publishedCount <= 1000 &&
+        (!('errorNotes' in data) || (data.errorNotes is string && data.errorNotes.size() <= 2000)) &&
+        data.status in ['PUBLISHED', 'REVIEWED', 'FAILED'] &&
+        data.uploadedByUid is string && data.uploadedByUid.size() >= 1 && data.uploadedByUid.size() <= 128 &&
+        data.uploadedByName is string && data.uploadedByName.size() >= 1 && data.uploadedByName.size() <= 120 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUploadedDocument(data) {
+      return data.taskId is string && data.taskId.size() <= 64 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240 &&
+        data.mimeType is string && data.mimeType.size() <= 120 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 100000000 &&
+        data.category in ['OFFICIAL_IMPORT', 'SUPPORTING_EVIDENCE'] &&
+        (!('storageNote' in data) || (data.storageNote is string && data.storageNote.size() <= 500)) &&
+        data.uploadedByUid is string && data.uploadedByUid.size() >= 1 && data.uploadedByUid.size() <= 128 &&
+        data.uploadedByName is string && data.uploadedByName.size() >= 1 && data.uploadedByName.size() <= 120 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAppSettings(data) {
+      return data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 100 &&
+        data.orgName is string && data.orgName.size() >= 1 && data.orgName.size() <= 160 &&
+        data.releaseVersion is string && data.releaseVersion.size() >= 1 && data.releaseVersion.size() <= 40 &&
+        data.releaseDate is string && data.releaseDate.size() <= 40 &&
+        data.apkDownloadUrl is string && data.apkDownloadUrl.size() <= 500 &&
+        data.webAppUrl is string && data.webAppUrl.size() <= 500 &&
+        data.notes is string && data.notes.size() <= 1500 &&
+        data.seededOfficialData is bool &&
+        data.updatedBy is string && data.updatedBy.size() <= 128 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId || isSuperAdmin()
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || resource.data.userId == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'fullName', 'email', 'appointmentId', 'appointmentAbbr', 'role', 'approvalStatus', 'themeMode', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'fullName', 'email', 'normalizedEmail', 'appointmentId', 'appointmentAbbr', 'contactNumber', 'role', 'approvalStatus', 'previousApprovalStatus', 'removedFromActiveList', 'themeMode', 'approvedBy', 'rejectionReason', 'deactivationReason', 'deactivatedByUid', 'deactivatedByName', 'deactivatedByAbbr', 'deactivatedAt', 'reactivatedByUid', 'reactivatedByName', 'reactivatedAt', 'lastLoginAt', 'createdAt', 'updatedAt', 'approvedAt']) &&
+        isValidUserProfile(incoming()) && (
+          // Standard self-registration: ALWAYS pending STAFF_OFFICER (no role escalation)
+          (incoming().role == 'STAFF_OFFICER' && incoming().approvalStatus == 'PENDING') ||
+          // One-time bootstrap PSO Super Admin verified email
+          (isBootstrapAdmin() && incoming().role == 'SUPER_ADMIN' && incoming().approvalStatus == 'APPROVED')
+        );
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt && (
+          // User updates own profile / theme preference / lastLoginAt ONLY
+          (request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'contactNumber', 'themeMode', 'lastLoginAt', 'updatedAt'])) ||
+          // Previously REJECTED applicant re-applies with corrected details -> PENDING STAFF_OFFICER only (never self-approves)
+          (request.auth.uid == userId &&
+            existing().approvalStatus == 'REJECTED' &&
+            incoming().approvalStatus == 'PENDING' &&
+            incoming().role == 'STAFF_OFFICER' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'normalizedEmail', 'contactNumber', 'appointmentId', 'appointmentAbbr', 'approvalStatus', 'previousApprovalStatus', 'rejectionReason', 'removedFromActiveList', 'role', 'updatedAt'])) ||
+          // Super Admin (DGGO or PSO) manages user approvals, roles, appointments, deactivation, reactivation & safe delete marking
+          // Self-deactivation or removing own account is strictly blocked
+          (isSuperAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'normalizedEmail', 'contactNumber', 'appointmentId', 'appointmentAbbr', 'role', 'approvalStatus', 'previousApprovalStatus', 'removedFromActiveList', 'approvedBy', 'approvedAt', 'rejectionReason', 'deactivationReason', 'deactivatedByUid', 'deactivatedByName', 'deactivatedByAbbr', 'deactivatedAt', 'reactivatedByUid', 'reactivatedByName', 'reactivatedAt', 'themeMode', 'updatedAt']) &&
+            !(request.auth.uid == userId && (incoming().approvalStatus == 'INACTIVE' || incoming().approvalStatus == 'DELETED' || incoming().get('removedFromActiveList', false) == true)))
+        );
+      // Permanent deletion allowed only by a Super Admin for another user (app/backend checks historical records first)
+      allow delete: if isSuperAdmin() && isValidId(userId) &&
+        request.auth.uid != userId &&
+        resource.data.email != 'psotodggo@gmail.com';
+    }
+
+    match /appointments/{appointmentId} {
+      // Dynamic dropdown on Registration requires any signed-in user to read appointments
+      allow get: if isSignedIn() && isValidId(appointmentId);
+      allow list: if isSignedIn();
+      allow create: if isSuperAdmin() && isValidId(appointmentId) &&
+        incoming().keys().hasAll(['name', 'abbreviation', 'category', 'sortOrder', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'abbreviation', 'category', 'sortOrder', 'active', 'createdAt', 'updatedAt']) &&
+        isValidAppointment(incoming());
+      allow update: if isSuperAdmin() && isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'abbreviation', 'category', 'sortOrder', 'active', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /kras/{kraId} {
+      allow get: if isApprovedUser() && isValidId(kraId);
+      allow list: if isApprovedUser();
+      allow create: if isSuperAdmin() && isValidId(kraId) &&
+        incoming().keys().hasAll(['kraNumber', 'code', 'title', 'focusDescription', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['kraNumber', 'code', 'title', 'focusDescription', 'active', 'createdAt', 'updatedAt']) &&
+        isValidKra(incoming());
+      allow update: if isSuperAdmin() && isValidId(kraId) &&
+        isValidKra(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['kraNumber', 'code', 'title', 'focusDescription', 'active', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /counters/{counterId} {
+      allow get: if isSuperAdmin() && isValidId(counterId);
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin() && isValidId(counterId) &&
+        incoming().keys().hasAll(['nextValue', 'updatedAt']) &&
+        incoming().keys().hasOnly(['nextValue', 'updatedAt']) &&
+        isValidCounter(incoming());
+      allow update: if isSuperAdmin() && isValidId(counterId) &&
+        isValidCounter(incoming()) &&
+        incoming().nextValue >= existing().nextValue &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['nextValue', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /tasks/{docId} {
+      allow get: if isApprovedUser() && isValidId(docId);
+      allow list: if isApprovedUser();
+      allow create: if isSuperAdmin() && isValidId(docId) &&
+        incoming().taskId == docId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().keys().hasAll(['taskId', 'kraId', 'title', 'description', 'assignedAppointmentIds', 'supportingOfficerIds', 'dateAssigned', 'originalTargetDate', 'activeTargetDate', 'priority', 'expectedOutput', 'evidenceRequired', 'remarksInstructions', 'progressPercentage', 'status', 'ragStatus', 'archived', 'officerReportedComplete', 'version', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['taskId', 'kraId', 'title', 'description', 'assignedAppointmentIds', 'supportingOfficerIds', 'dateAssigned', 'originalTargetDate', 'activeTargetDate', 'priority', 'expectedOutput', 'evidenceRequired', 'remarksInstructions', 'progressPercentage', 'status', 'ragStatus', 'archived', 'officerReportedComplete', 'version', 'createdBy', 'updatedBy', 'completionByUid', 'completionByName', 'completionByAbbr', 'completionRemarks', 'createdAt', 'updatedAt', 'completedAt']) &&
+        isValidTask(incoming());
+      allow update: if isApprovedUser() && isValidId(docId) &&
+        isValidTask(incoming()) &&
+        incoming().taskId == existing().taskId &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().version == existing().version + 1 && (
+          // Super Admin (DGGO or PSO) can edit, assign, complete, reopen, archive any task
+          isSuperAdmin() ||
+          // Assigned Director or Staff Officer: update shared progress/status ONLY (never COMPLETED, never edit completed tasks, never alter deadlines/assignments)
+          (isAssignedToTask(existing()) &&
+            existing().status != 'COMPLETED' &&
+            incoming().status != 'COMPLETED' &&
+            incoming().originalTargetDate == existing().originalTargetDate &&
+            incoming().activeTargetDate == existing().activeTargetDate &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['progressPercentage', 'status', 'officerReportedComplete', 'ragStatus', 'version', 'updatedBy', 'updatedAt']))
+        );
+      allow delete: if isSuperAdmin() && isValidId(docId);
+    }
+
+    match /progressHistory/{historyId} {
+      allow get: if isApprovedUser() && isValidId(historyId);
+      allow list: if isApprovedUser();
+      allow create: if isApprovedUser() && isValidId(historyId) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().keys().hasAll(['taskId', 'previousProgress', 'newProgress', 'previousStatus', 'newStatus', 'updatedByUid', 'updatedByName', 'updatedByAppointment', 'entryType', 'versionAtWrite', 'createdAt']) &&
+        incoming().keys().hasOnly(['taskId', 'previousProgress', 'newProgress', 'previousStatus', 'newStatus', 'updatedByUid', 'updatedByName', 'updatedByAppointment', 'entryType', 'workCompleted', 'outstandingWork', 'progressRemarks', 'nextAction', 'supportingEvidenceNote', 'versionAtWrite', 'createdAt']) &&
+        isValidProgressHistory(incoming()) && (
+          isSuperAdmin() ||
+          (incoming().entryType in ['PROGRESS', 'STATUS_CHANGE'] &&
+           incoming().newStatus != 'COMPLETED' &&
+           exists(/databases/$(database)/documents/tasks/$(incoming().taskId)) &&
+           isAssignedToTask(get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data))
+        );
+      allow update, delete: if false;
+    }
+
+    match /feedback/{feedbackId} {
+      allow get: if isApprovedUser() && isValidId(feedbackId);
+      allow list: if isApprovedUser();
+      allow create: if isApprovedUser() && isValidId(feedbackId) &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().keys().hasAll(['taskId', 'text', 'submittedByUid', 'submittedByName', 'submittedByAppointment', 'createdAt']) &&
+        incoming().keys().hasOnly(['taskId', 'text', 'submittedByUid', 'submittedByName', 'submittedByAppointment', 'createdAt']) &&
+        isValidFeedback(incoming()) &&
+        exists(/databases/$(database)/documents/tasks/$(incoming().taskId));
+      allow update, delete: if false;
+    }
+
+    match /deadlineExtensions/{extensionId} {
+      allow get: if isApprovedUser() && isValidId(extensionId);
+      allow list: if isApprovedUser();
+      allow create: if isApprovedUser() && isValidId(extensionId) &&
+        incoming().requestedByUid == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().keys().hasAll(['taskId', 'currentTargetDate', 'requestedTargetDate', 'reason', 'requestedByUid', 'requestedByName', 'requestedByAppointment', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['taskId', 'currentTargetDate', 'requestedTargetDate', 'reason', 'outstandingWork', 'proposedPlan', 'requestedByUid', 'requestedByName', 'requestedByAppointment', 'status', 'createdAt', 'updatedAt']) &&
+        isValidExtension(incoming()) &&
+        exists(/databases/$(database)/documents/tasks/$(incoming().taskId)) && (
+          isSuperAdmin() ||
+          isAssignedToTask(get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data)
+        );
+      allow update: if isSuperAdmin() && isValidId(extensionId) &&
+        isValidExtension(incoming()) &&
+        incoming().taskId == existing().taskId &&
+        incoming().requestedByUid == existing().requestedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decisionByUid', 'decisionByName', 'decisionByAbbr', 'decisionRemarks', 'decidedAt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (
+        resource.data.recipientUid == request.auth.uid || isSuperAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.recipientUid == request.auth.uid || isSuperAdmin()
+      );
+      allow create: if isSignedIn() && isValidId(notificationId) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().recipientUid != request.auth.uid &&
+        incoming().readFlag == false &&
+        incoming().keys().hasAll(['recipientUid', 'taskId', 'taskTitle', 'actorUid', 'actorName', 'actorAppointment', 'activityType', 'summary', 'readFlag', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['recipientUid', 'taskId', 'taskTitle', 'actorUid', 'actorName', 'actorAppointment', 'activityType', 'previousProgress', 'newProgress', 'summary', 'title', 'body', 'eventType', 'channelId', 'relatedMessageId', 'relatedDocumentId', 'deepLink', 'deliveryStatus', 'idempotencyKey', 'readFlag', 'readAt', 'createdAt', 'updatedAt']) &&
+        isValidNotification(incoming());
+      allow update: if isSignedIn() && isValidId(notificationId) &&
+        resource.data.recipientUid == request.auth.uid &&
+        isValidNotification(incoming()) &&
+        incoming().recipientUid == existing().recipientUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'readAt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isSuperAdmin() && isValidId(logId);
+      allow list: if isSuperAdmin();
+      allow create: if isSignedIn() && isValidId(logId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'fullName', 'email', 'appointment', 'taskId', 'actionType', 'previousValue', 'newValue', 'referenceInfo', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'fullName', 'email', 'appointment', 'taskId', 'actionType', 'previousValue', 'newValue', 'referenceInfo', 'createdAt']) &&
+        isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+
+    match /importBatches/{batchId} {
+      allow get: if isSuperAdmin() && isValidId(batchId);
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin() && isValidId(batchId) &&
+        incoming().uploadedByUid == request.auth.uid &&
+        incoming().keys().hasAll(['fileName', 'fileType', 'totalExtracted', 'publishedCount', 'status', 'uploadedByUid', 'uploadedByName', 'createdAt']) &&
+        incoming().keys().hasOnly(['fileName', 'fileType', 'totalExtracted', 'publishedCount', 'errorNotes', 'status', 'uploadedByUid', 'uploadedByName', 'createdAt']) &&
+        isValidImportBatch(incoming());
+      allow update, delete: if false;
+    }
+
+    match /uploadedDocuments/{docId} {
+      allow get: if isApprovedUser() && isValidId(docId);
+      allow list: if isApprovedUser();
+      allow create: if isApprovedUser() && isValidId(docId) &&
+        incoming().uploadedByUid == request.auth.uid &&
+        incoming().keys().hasAll(['taskId', 'fileName', 'mimeType', 'sizeBytes', 'category', 'uploadedByUid', 'uploadedByName', 'createdAt']) &&
+        incoming().keys().hasOnly(['taskId', 'fileName', 'mimeType', 'sizeBytes', 'category', 'storageNote', 'uploadedByUid', 'uploadedByName', 'createdAt']) &&
+        isValidUploadedDocument(incoming());
+      allow update, delete: if false;
+    }
+
+    match /applicationSettings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId);
+      allow list: if isSignedIn();
+      allow create, update: if isSuperAdmin() && isValidId(settingId) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().keys().hasAll(['appName', 'orgName', 'releaseVersion', 'releaseDate', 'apkDownloadUrl', 'webAppUrl', 'notes', 'seededOfficialData', 'updatedBy', 'updatedAt']) &&
+        incoming().keys().hasOnly(['appName', 'orgName', 'releaseVersion', 'releaseDate', 'apkDownloadUrl', 'webAppUrl', 'notes', 'seededOfficialData', 'updatedBy', 'updatedAt']) &&
+        isValidAppSettings(incoming());
+      allow delete: if false;
+    }
+
+    // --- Internal Messaging & Minimal User Directory Validators ---
+
+    function isValidDirectoryEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.appointmentId is string && data.appointmentId.size() >= 1 && data.appointmentId.size() <= 64 &&
+        data.appointmentAbbr is string && data.appointmentAbbr.size() >= 1 && data.appointmentAbbr.size() <= 40 &&
+        data.role in ['SUPER_ADMIN', 'DIRECTOR', 'STAFF_OFFICER'] &&
+        data.active is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversation(data) {
+      return data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        data.messageType in ['DIRECT', 'GROUP', 'ANNOUNCEMENT'] &&
+        data.participantUids is list && data.participantUids.size() <= 200 &&
+        (data.participantUids.size() == 0 || data.participantUids[0] is string) &&
+        data.appointmentIds is list && data.appointmentIds.size() <= 25 &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120 &&
+        data.createdByAppointment is string && data.createdByAppointment.size() <= 40 &&
+        data.lastMessagePreview is string && data.lastMessagePreview.size() <= 300 &&
+        isValidTimestamp(data.lastMessageAt) &&
+        data.messageCount is int && data.messageCount >= 1 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessageRecord(data) {
+      return data.conversationId is string && data.conversationId.size() >= 1 && data.conversationId.size() <= 128 &&
+        data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+        data.senderAppointment is string && data.senderAppointment.size() <= 40 &&
+        data.recipientUids is list && data.recipientUids.size() >= 1 && data.recipientUids.size() <= 200 &&
+        data.recipientUids[0] is string &&
+        data.targetAppointmentIds is list && data.targetAppointmentIds.size() <= 25 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 6000 &&
+        data.messageType in ['DIRECT', 'GROUP', 'ANNOUNCEMENT'] &&
+        data.attachmentIds is list && data.attachmentIds.size() <= 10 &&
+        data.attachmentSummary is string && data.attachmentSummary.size() <= 400 &&
+        data.replyToMessageId is string && data.replyToMessageId.size() <= 128 &&
+        (!('deletedForEveryone' in data) || data.deletedForEveryone is bool) &&
+        (!('deletedAt' in data) || isValidTimestamp(data.deletedAt)) &&
+        (!('deletionActorId' in data) || (data.deletionActorId is string && data.deletionActorId.size() <= 128)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMessageRecipient(data) {
+      return data.messageId is string && data.messageId.size() >= 1 && data.messageId.size() <= 128 &&
+        data.conversationId is string && data.conversationId.size() >= 1 && data.conversationId.size() <= 128 &&
+        data.recipientUid is string && data.recipientUid.size() >= 1 && data.recipientUid.size() <= 128 &&
+        data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+        data.senderAppointment is string && data.senderAppointment.size() <= 40 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        data.messagePreview is string && data.messagePreview.size() <= 300 &&
+        data.messageType in ['DIRECT', 'GROUP', 'ANNOUNCEMENT'] &&
+        data.deliveryStatus in ['DELIVERED', 'READ'] &&
+        data.readFlag is bool &&
+        (!('readAt' in data) || isValidTimestamp(data.readAt)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessageAttachment(data) {
+      return data.messageId is string && data.messageId.size() >= 1 && data.messageId.size() <= 128 &&
+        data.conversationId is string && data.conversationId.size() >= 1 && data.conversationId.size() <= 128 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240 &&
+        data.mimeType is string && data.mimeType.size() <= 120 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 10485760 &&
+        data.uploadedByUid is string && data.uploadedByUid.size() >= 1 && data.uploadedByUid.size() <= 128 &&
+        data.allowedUids is list && data.allowedUids.size() <= 200 &&
+        data.storageNote is string && data.storageNote.size() <= 500 &&
+        (!('revoked' in data) || data.revoked is bool) &&
+        (!('revokedAt' in data) || isValidTimestamp(data.revokedAt)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMessageUserState(data) {
+      return data.isDeletedForMe is bool &&
+        isValidTimestamp(data.deletedAt);
+    }
+
+    function isValidConversationUserState(data) {
+      return data.isHidden is bool &&
+        isValidTimestamp(data.hiddenAt) &&
+        isValidTimestamp(data.clearedBeforeAt);
+    }
+
+    function isValidMessageNotification(data) {
+      return data.recipientUid is string && data.recipientUid.size() >= 1 && data.recipientUid.size() <= 128 &&
+        data.messageId is string && data.messageId.size() >= 1 && data.messageId.size() <= 128 &&
+        data.conversationId is string && data.conversationId.size() >= 1 && data.conversationId.size() <= 128 &&
+        data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+        data.senderAppointment is string && data.senderAppointment.size() <= 40 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        data.messageType in ['DIRECT', 'GROUP', 'ANNOUNCEMENT'] &&
+        data.summary is string && data.summary.size() <= 400 &&
+        data.readFlag is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /userDirectory/{userId} {
+      allow get: if isApprovedUser() && isValidId(userId);
+      allow list: if isApprovedUser();
+      allow create, update: if isSignedIn() && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'fullName', 'email', 'appointmentId', 'appointmentAbbr', 'role', 'active', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'fullName', 'email', 'appointmentId', 'appointmentAbbr', 'role', 'active', 'updatedAt']) &&
+        isValidDirectoryEntry(incoming()) && (
+          isSuperAdmin() ||
+          (request.auth.uid == userId && isBootstrapAdmin() && incoming().role == 'SUPER_ADMIN' && incoming().active == true) ||
+          (request.auth.uid == userId && exists(userPath(userId)) &&
+            incoming().role == existing().role &&
+            incoming().active == existing().active &&
+            incoming().appointmentId == existing().appointmentId &&
+            incoming().appointmentAbbr == existing().appointmentAbbr &&
+            incoming().email == existing().email)
+        );
+      allow delete: if isSuperAdmin() && isValidId(userId) &&
+        request.auth.uid != userId &&
+        resource.data.email != 'psotodggo@gmail.com';
+    }
+
+    match /conversations/{conversationId} {
+      // Strictly participant-scoped — non-participating admins CANNOT browse private conversations
+      allow get: if isApprovedUser() && isValidId(conversationId) && (
+        request.auth.uid in resource.data.participantUids || resource.data.createdByUid == request.auth.uid
+      );
+      allow list: if isApprovedUser() && (
+        request.auth.uid in resource.data.participantUids
+      );
+      allow create: if isApprovedUser() && isValidId(conversationId) &&
+        incoming().createdByUid == request.auth.uid &&
+        request.auth.uid in incoming().participantUids &&
+        incoming().keys().hasAll(['subject', 'messageType', 'participantUids', 'appointmentIds', 'createdByUid', 'createdByName', 'createdByAppointment', 'lastMessagePreview', 'lastMessageAt', 'messageCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['subject', 'messageType', 'participantUids', 'appointmentIds', 'createdByUid', 'createdByName', 'createdByAppointment', 'lastMessagePreview', 'lastMessageAt', 'messageCount', 'createdAt', 'updatedAt']) &&
+        isValidConversation(incoming()) && (
+          incoming().messageType == 'DIRECT' ||
+          isSuperAdmin()
+        );
+      allow update: if isApprovedUser() && isValidId(conversationId) &&
+        request.auth.uid in existing().participantUids &&
+        isValidConversation(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'lastMessageAt', 'messageCount', 'updatedAt']) ||
+          // Leave Group: participant may remove ONLY themselves from a GROUP conversation
+          (existing().messageType == 'GROUP' &&
+            !(request.auth.uid in incoming().participantUids) &&
+            incoming().participantUids.size() == existing().participantUids.size() - 1 &&
+            incoming().participantUids.toSet().difference(existing().participantUids.toSet()).size() == 0 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['participantUids', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    match /messages/{messageId} {
+      // Strictly sender or explicit recipient ONLY
+      allow get: if isApprovedUser() && isValidId(messageId) && (
+        resource.data.senderUid == request.auth.uid ||
+        request.auth.uid in resource.data.recipientUids
+      );
+      allow list: if isApprovedUser() && (
+        resource.data.senderUid == request.auth.uid ||
+        request.auth.uid in resource.data.recipientUids
+      );
+      allow create: if isApprovedUser() && isValidId(messageId) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().keys().hasAll(['conversationId', 'senderUid', 'senderName', 'senderAppointment', 'recipientUids', 'targetAppointmentIds', 'subject', 'body', 'messageType', 'attachmentIds', 'attachmentSummary', 'replyToMessageId', 'createdAt']) &&
+        incoming().keys().hasOnly(['conversationId', 'senderUid', 'senderName', 'senderAppointment', 'recipientUids', 'targetAppointmentIds', 'subject', 'body', 'messageType', 'attachmentIds', 'attachmentSummary', 'replyToMessageId', 'deletedForEveryone', 'deletedAt', 'deletionActorId', 'createdAt']) &&
+        incoming().get('deletedForEveryone', false) == false &&
+        isValidMessageRecord(incoming()) && (
+          isSuperAdmin() ||
+          incoming().messageType == 'DIRECT' ||
+          (incoming().messageType == 'GROUP' &&
+            exists(/databases/$(database)/documents/conversations/$(incoming().conversationId)) &&
+            request.auth.uid in get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantUids)
+        );
+      // STRICT SENDER-ONLY "DELETE FOR EVERYONE" (NO admin, DGGO, PSO, or group admin override!)
+      allow update: if isApprovedUser() && isValidId(messageId) &&
+        existing().senderUid == request.auth.uid &&
+        existing().get('deletedForEveryone', false) == false &&
+        incoming().deletedForEveryone == true &&
+        incoming().deletionActorId == request.auth.uid &&
+        incoming().body == 'This message was deleted.' &&
+        incoming().attachmentIds is list && incoming().attachmentIds.size() == 0 &&
+        incoming().attachmentSummary == '' &&
+        incoming().conversationId == existing().conversationId &&
+        incoming().senderUid == existing().senderUid &&
+        incoming().recipientUids == existing().recipientUids &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().deletedAt) &&
+        isValidMessageRecord(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['body', 'attachmentIds', 'attachmentSummary', 'deletedForEveryone', 'deletedAt', 'deletionActorId']);
+      allow delete: if false;
+    }
+
+    match /messageRecipients/{docId} {
+      allow get: if isApprovedUser() && isValidId(docId) && (
+        resource.data.recipientUid == request.auth.uid ||
+        resource.data.senderUid == request.auth.uid
+      );
+      allow list: if isApprovedUser() && (
+        resource.data.recipientUid == request.auth.uid ||
+        resource.data.senderUid == request.auth.uid
+      );
+      allow create: if isApprovedUser() && isValidId(docId) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().recipientUid != request.auth.uid &&
+        incoming().readFlag == false &&
+        incoming().deliveryStatus == 'DELIVERED' &&
+        incoming().keys().hasAll(['messageId', 'conversationId', 'recipientUid', 'senderUid', 'senderName', 'senderAppointment', 'subject', 'messagePreview', 'messageType', 'deliveryStatus', 'readFlag', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['messageId', 'conversationId', 'recipientUid', 'senderUid', 'senderName', 'senderAppointment', 'subject', 'messagePreview', 'messageType', 'deliveryStatus', 'readFlag', 'readAt', 'createdAt', 'updatedAt']) &&
+        isValidMessageRecipient(incoming()) && (
+          isSuperAdmin() ||
+          incoming().messageType == 'DIRECT' ||
+          (incoming().messageType == 'GROUP' &&
+            exists(/databases/$(database)/documents/conversations/$(incoming().conversationId)) &&
+            request.auth.uid in get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantUids)
+        );
+      allow update: if isApprovedUser() && isValidId(docId) &&
+        isValidMessageRecipient(incoming()) &&
+        incoming().messageId == existing().messageId &&
+        incoming().recipientUid == existing().recipientUid &&
+        incoming().senderUid == existing().senderUid &&
+        incoming().createdAt == existing().createdAt && (
+          (resource.data.recipientUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'deliveryStatus', 'readAt', 'updatedAt'])) ||
+          // Original sender scrubbing preview on Delete for Everyone
+          (resource.data.senderUid == request.auth.uid &&
+            incoming().messagePreview == 'This message was deleted.' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['messagePreview', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    match /messageAttachments/{attachmentId} {
+      allow get: if isApprovedUser() && isValidId(attachmentId) && (
+        resource.data.uploadedByUid == request.auth.uid ||
+        request.auth.uid in resource.data.allowedUids
+      );
+      allow list: if isApprovedUser() && (
+        resource.data.uploadedByUid == request.auth.uid ||
+        request.auth.uid in resource.data.allowedUids
+      );
+      allow create: if isApprovedUser() && isValidId(attachmentId) &&
+        incoming().uploadedByUid == request.auth.uid &&
+        incoming().allowedUids.size() >= 1 &&
+        incoming().keys().hasAll(['messageId', 'conversationId', 'fileName', 'mimeType', 'sizeBytes', 'uploadedByUid', 'allowedUids', 'storageNote', 'createdAt']) &&
+        incoming().keys().hasOnly(['messageId', 'conversationId', 'fileName', 'mimeType', 'sizeBytes', 'uploadedByUid', 'allowedUids', 'storageNote', 'revoked', 'revokedAt', 'createdAt']) &&
+        isValidMessageAttachment(incoming());
+      // Original uploader may revoke attachment access on Delete for Everyone (cannot un-revoke)
+      allow update: if isApprovedUser() && isValidId(attachmentId) &&
+        existing().uploadedByUid == request.auth.uid &&
+        incoming().revoked == true &&
+        incoming().allowedUids.size() == 0 &&
+        incoming().uploadedByUid == existing().uploadedByUid &&
+        incoming().messageId == existing().messageId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().revokedAt) &&
+        isValidMessageAttachment(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'revokedAt', 'allowedUids']);
+      allow delete: if false;
+    }
+
+    // Per-user private message/conversation deletion & hide states (WhatsApp-style Delete for Me)
+    match /messageUserStates/{userId}/messages/{messageId} {
+      allow get, list, delete: if isApprovedUser() && isValidId(userId) && request.auth.uid == userId;
+      allow create, update: if isApprovedUser() && isValidId(userId) && isValidId(messageId) &&
+        request.auth.uid == userId &&
+        incoming().keys().hasAll(['isDeletedForMe', 'deletedAt']) &&
+        incoming().keys().hasOnly(['isDeletedForMe', 'deletedAt']) &&
+        isValidMessageUserState(incoming());
+    }
+
+    match /messageUserStates/{userId}/conversations/{conversationId} {
+      allow get, list, delete: if isApprovedUser() && isValidId(userId) && request.auth.uid == userId;
+      allow create, update: if isApprovedUser() && isValidId(userId) && isValidId(conversationId) &&
+        request.auth.uid == userId &&
+        incoming().keys().hasAll(['isHidden', 'hiddenAt', 'clearedBeforeAt']) &&
+        incoming().keys().hasOnly(['isHidden', 'hiddenAt', 'clearedBeforeAt']) &&
+        isValidConversationUserState(incoming());
+    }
+
+    match /messageNotifications/{notifId} {
+      allow get: if isApprovedUser() && isValidId(notifId) &&
+        resource.data.recipientUid == request.auth.uid;
+      allow list: if isApprovedUser() &&
+        resource.data.recipientUid == request.auth.uid;
+      allow create: if isApprovedUser() && isValidId(notifId) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().recipientUid != request.auth.uid &&
+        incoming().readFlag == false &&
+        incoming().keys().hasAll(['recipientUid', 'messageId', 'conversationId', 'senderUid', 'senderName', 'senderAppointment', 'subject', 'messageType', 'summary', 'readFlag', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['recipientUid', 'messageId', 'conversationId', 'senderUid', 'senderName', 'senderAppointment', 'subject', 'messageType', 'summary', 'readFlag', 'createdAt', 'updatedAt']) &&
+        isValidMessageNotification(incoming());
+      allow update: if isApprovedUser() && isValidId(notifId) &&
+        resource.data.recipientUid == request.auth.uid &&
+        isValidMessageNotification(incoming()) &&
+        incoming().recipientUid == existing().recipientUid &&
+        incoming().messageId == existing().messageId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- Push Notification Devices, Preferences & Test Requests ---
+
+    function isValidUserDevice(data) {
+      return data.fcmToken is string && data.fcmToken.size() >= 10 && data.fcmToken.size() <= 4096 &&
+        data.platform in ['android', 'web'] &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120 &&
+        data.isActive is bool &&
+        data.notificationPermissionStatus in ['GRANTED', 'DENIED', 'NOT_REQUIRED', 'UNKNOWN'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.lastUpdatedAt);
+    }
+
+    function isValidNotificationPreferences(data) {
+      return data.pushEnabled is bool &&
+        data.taskUpdatesEnabled is bool &&
+        data.progressUpdatesEnabled is bool &&
+        data.deadlineRemindersEnabled is bool &&
+        data.messagesEnabled is bool &&
+        data.announcementsEnabled is bool &&
+        data.adminUpdatesEnabled is bool &&
+        data.vibrationEnabled is bool &&
+        data.soundPreference in ['DEFAULT', 'SUBTLE', 'SILENT'] &&
+        data.hideLockScreenContent is bool &&
+        data.reminderDays is list && data.reminderDays.size() <= 8 &&
+        data.mandatorySecurityEnabled is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTestNotificationRequest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        (!('deviceId' in data) || (data.deviceId is string && data.deviceId.size() <= 128)) &&
+        data.status in ['PENDING', 'SENT', 'FAILED', 'NO_DEVICES'] &&
+        (!('resultMessage' in data) || (data.resultMessage is string && data.resultMessage.size() <= 500)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId}/devices/{deviceId} {
+      // Strictly owner-only read/list/create/delete — FCM tokens are NEVER publicly readable
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(deviceId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow create: if isSignedIn() && isValidId(userId) && isValidId(deviceId) &&
+        request.auth.uid == userId &&
+        incoming().keys().hasAll(['fcmToken', 'platform', 'deviceName', 'isActive', 'notificationPermissionStatus', 'createdAt', 'lastUpdatedAt']) &&
+        incoming().keys().hasOnly(['fcmToken', 'platform', 'deviceName', 'isActive', 'notificationPermissionStatus', 'createdAt', 'lastUpdatedAt']) &&
+        isValidUserDevice(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && isValidId(deviceId) &&
+        isValidUserDevice(incoming()) &&
+        incoming().createdAt == existing().createdAt && (
+          (request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fcmToken', 'platform', 'deviceName', 'isActive', 'notificationPermissionStatus', 'lastUpdatedAt'])) ||
+          // Super Admin may ONLY revoke a token (isActive -> false) without reading token data
+          (isSuperAdmin() &&
+            incoming().isActive == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'lastUpdatedAt']))
+        );
+      allow delete: if isSignedIn() && isValidId(userId) && isValidId(deviceId) && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/notificationSettings/{settingId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(settingId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow create, update: if isSignedIn() && isValidId(userId) && isValidId(settingId) &&
+        request.auth.uid == userId &&
+        incoming().keys().hasAll(['pushEnabled', 'taskUpdatesEnabled', 'progressUpdatesEnabled', 'deadlineRemindersEnabled', 'messagesEnabled', 'announcementsEnabled', 'adminUpdatesEnabled', 'vibrationEnabled', 'soundPreference', 'hideLockScreenContent', 'reminderDays', 'mandatorySecurityEnabled', 'updatedAt']) &&
+        incoming().keys().hasOnly(['pushEnabled', 'taskUpdatesEnabled', 'progressUpdatesEnabled', 'deadlineRemindersEnabled', 'messagesEnabled', 'announcementsEnabled', 'adminUpdatesEnabled', 'vibrationEnabled', 'soundPreference', 'hideLockScreenContent', 'reminderDays', 'mandatorySecurityEnabled', 'updatedAt']) &&
+        isValidNotificationPreferences(incoming()) && (
+          isSuperAdmin() || incoming().mandatorySecurityEnabled == true
+        );
+      allow delete: if false;
+    }
+
+    match /testNotificationRequests/{reqId} {
+      allow get: if isApprovedUser() && isValidId(reqId) && resource.data.userId == request.auth.uid;
+      allow list: if isApprovedUser() && resource.data.userId == request.auth.uid;
+      allow create: if isApprovedUser() && isValidId(reqId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().keys().hasAll(['userId', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'deviceId', 'status', 'resultMessage', 'createdAt', 'updatedAt']) &&
+        isValidTestNotificationRequest(incoming());
+      allow update, delete: if false;
+    }
+
+    // --- Registration Applications, Permanent Deletion Requests & Audit Records ---
+
+    function isValidRegistrationApplication(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.normalizedEmail is string && data.normalizedEmail.size() >= 3 && data.normalizedEmail.size() <= 160 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.appointmentId is string && data.appointmentId.size() >= 1 && data.appointmentId.size() <= 64 &&
+        data.appointmentAbbr is string && data.appointmentAbbr.size() >= 1 && data.appointmentAbbr.size() <= 40 &&
+        (!('contactNumber' in data) || (data.contactNumber is string && data.contactNumber.size() <= 30)) &&
+        data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+        data.attemptNumber is int && data.attemptNumber >= 1 && data.attemptNumber <= 500 &&
+        data.isResubmission is bool &&
+        (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 500)) &&
+        (!('reviewedByUid' in data) || (data.reviewedByUid is string && data.reviewedByUid.size() <= 128)) &&
+        (!('reviewedByName' in data) || (data.reviewedByName is string && data.reviewedByName.size() <= 120)) &&
+        (!('reviewedByAbbr' in data) || (data.reviewedByAbbr is string && data.reviewedByAbbr.size() <= 40)) &&
+        (!('reviewedAt' in data) || isValidTimestamp(data.reviewedAt)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserDeletionRequest(data) {
+      return data.targetUserId is string && data.targetUserId.size() >= 1 && data.targetUserId.size() <= 128 &&
+        data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 120 &&
+        data.targetEmail is string && data.targetEmail.size() >= 3 && data.targetEmail.size() <= 160 &&
+        data.targetAppointmentId is string && data.targetAppointmentId.size() <= 64 &&
+        data.targetAppointmentAbbr is string && data.targetAppointmentAbbr.size() <= 40 &&
+        data.confirmationText == 'DELETE' &&
+        data.requestedByUid is string && data.requestedByUid.size() >= 1 && data.requestedByUid.size() <= 128 &&
+        data.requestedByName is string && data.requestedByName.size() <= 120 &&
+        data.requestedByAbbr is string && data.requestedByAbbr.size() <= 40 &&
+        data.hasHistoricalRecords is bool &&
+        data.recordBreakdown is list && data.recordBreakdown.size() <= 30 &&
+        data.status in ['PENDING', 'PROCESSING', 'COMPLETED', 'PARTIAL', 'FAILED'] &&
+        (!('errorNote' in data) || (data.errorNote is string && data.errorNote.size() <= 1000)) &&
+        data.authDeleted is bool &&
+        data.personalDataRemoved is bool &&
+        data.recordsAnonymized is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDeletedAccountRecord(data) {
+      return data.targetUserId is string && data.targetUserId.size() >= 1 && data.targetUserId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.appointmentAbbr is string && data.appointmentAbbr.size() <= 40 &&
+        data.previousRole is string && data.previousRole.size() <= 40 &&
+        data.deletedByUid is string && data.deletedByUid.size() >= 1 && data.deletedByUid.size() <= 128 &&
+        data.deletedByName is string && data.deletedByName.size() <= 120 &&
+        data.deletedByAbbr is string && data.deletedByAbbr.size() <= 40 &&
+        data.deletionStatus in ['PENDING_AUTH_DELETION', 'COMPLETED', 'PARTIAL', 'FAILED'] &&
+        data.officialRecordsRetained is bool &&
+        data.retainedSummary is string && data.retainedSummary.size() <= 1000 &&
+        data.erasedSummary is string && data.erasedSummary.size() <= 1000 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    match /registrationApplications/{appId} {
+      allow get: if isSignedIn() && isValidId(appId) && (
+        resource.data.userId == request.auth.uid || isSuperAdmin()
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || resource.data.userId == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(appId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().keys().hasAll(['userId', 'email', 'normalizedEmail', 'fullName', 'appointmentId', 'appointmentAbbr', 'status', 'attemptNumber', 'isResubmission', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'normalizedEmail', 'fullName', 'appointmentId', 'appointmentAbbr', 'contactNumber', 'status', 'attemptNumber', 'isResubmission', 'rejectionReason', 'reviewedByUid', 'reviewedByName', 'reviewedByAbbr', 'reviewedAt', 'createdAt', 'updatedAt']) &&
+        isValidRegistrationApplication(incoming());
+      allow update: if isSuperAdmin() && isValidId(appId) &&
+        isValidRegistrationApplication(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().email == existing().email &&
+        incoming().attemptNumber == existing().attemptNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'reviewedByUid', 'reviewedByName', 'reviewedByAbbr', 'reviewedAt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /userDeletionRequests/{reqId} {
+      allow get: if isSuperAdmin() && isValidId(reqId);
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin() && isValidId(reqId) &&
+        incoming().requestedByUid == request.auth.uid &&
+        incoming().targetUserId != request.auth.uid &&
+        incoming().confirmationText == 'DELETE' &&
+        incoming().status == 'PENDING' &&
+        incoming().targetEmail != 'psotodggo@gmail.com' &&
+        incoming().keys().hasAll(['targetUserId', 'targetName', 'targetEmail', 'targetAppointmentId', 'targetAppointmentAbbr', 'confirmationText', 'requestedByUid', 'requestedByName', 'requestedByAbbr', 'hasHistoricalRecords', 'recordBreakdown', 'status', 'authDeleted', 'personalDataRemoved', 'recordsAnonymized', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['targetUserId', 'targetName', 'targetEmail', 'targetAppointmentId', 'targetAppointmentAbbr', 'confirmationText', 'requestedByUid', 'requestedByName', 'requestedByAbbr', 'hasHistoricalRecords', 'recordBreakdown', 'status', 'errorNote', 'authDeleted', 'personalDataRemoved', 'recordsAnonymized', 'createdAt', 'updatedAt']) &&
+        isValidUserDeletionRequest(incoming());
+      allow update, delete: if false;
+    }
+
+    match /deletedAccountRecords/{recordId} {
+      allow get: if isSuperAdmin() && isValidId(recordId);
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin() && isValidId(recordId) &&
+        incoming().deletedByUid == request.auth.uid &&
+        incoming().keys().hasAll(['targetUserId', 'displayName', 'appointmentAbbr', 'previousRole', 'deletedByUid', 'deletedByName', 'deletedByAbbr', 'deletionStatus', 'officialRecordsRetained', 'retainedSummary', 'erasedSummary', 'createdAt']) &&
+        incoming().keys().hasOnly(['targetUserId', 'displayName', 'appointmentAbbr', 'previousRole', 'deletedByUid', 'deletedByName', 'deletedByAbbr', 'deletionStatus', 'officialRecordsRetained', 'retainedSummary', 'erasedSummary', 'createdAt']) &&
+        isValidDeletedAccountRecord(incoming());
+      allow update, delete: if false;
+    }
+
+    // --- Equal DGGO & PSO Task-Specific Official Instructions ---
+
+    function isValidOfficialInstruction(data) {
+      return data.taskId is string && data.taskId.matches('^TSK-[0-9]+$') && data.taskId.size() <= 20 &&
+        data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 240 &&
+        data.kraCode is string && data.kraCode.size() <= 30 &&
+        data.senderUserId is string && data.senderUserId.size() >= 1 && data.senderUserId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+        data.senderAppointment in ['DGGO', 'PSO'] &&
+        data.recipientUserIds is list && data.recipientUserIds.size() >= 1 && data.recipientUserIds.size() <= 100 &&
+        data.recipientUserIds[0] is string &&
+        data.recipientAppointments is list && data.recipientAppointments.size() <= 50 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 200 &&
+        data.instructionBody is string && data.instructionBody.size() >= 2 && data.instructionBody.size() <= 6000 &&
+        (!('attachmentSummary' in data) || (data.attachmentSummary is string && data.attachmentSummary.size() <= 500)) &&
+        data.status == 'ISSUED' &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRecipientStatus(data) {
+      return data.instructionId is string && data.instructionId.size() >= 1 && data.instructionId.size() <= 128 &&
+        data.taskId is string && data.taskId.matches('^TSK-[0-9]+$') &&
+        data.senderUserId is string && data.senderUserId.size() >= 1 && data.senderUserId.size() <= 128 &&
+        data.recipientUserId is string && data.recipientUserId.size() >= 1 && data.recipientUserId.size() <= 128 &&
+        data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 120 &&
+        data.recipientAppointment is string && data.recipientAppointment.size() <= 40 &&
+        data.isRead is bool &&
+        (!('readAt' in data) || isValidTimestamp(data.readAt)) &&
+        data.isAcknowledged is bool &&
+        (!('acknowledgedAt' in data) || isValidTimestamp(data.acknowledgedAt)) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInstructionResponse(data) {
+      return data.instructionId is string && data.instructionId.size() >= 1 && data.instructionId.size() <= 128 &&
+        data.taskId is string && data.taskId.matches('^TSK-[0-9]+$') &&
+        data.senderUserId is string && data.senderUserId.size() >= 1 && data.senderUserId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+        data.senderAppointment is string && data.senderAppointment.size() <= 40 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 4000 &&
+        data.recipientUserIds is list && data.recipientUserIds.size() >= 1 && data.recipientUserIds.size() <= 100 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    match /taskOfficialInstructions/{instructionId} {
+      // DGGO, PSO (equal command authority), or explicit assigned recipients may read
+      allow get: if isApprovedUser() && isValidId(instructionId) && (
+        isDggoOrPso() ||
+        request.auth.uid in resource.data.recipientUserIds
+      );
+      allow list: if isApprovedUser() && (
+        isDggoOrPso() ||
+        request.auth.uid in resource.data.recipientUserIds
+      );
+      // DGGO AND PSO equal authority — Directors, Staff Officers, and all other roles are strictly DENIED
+      allow create: if isDggoOrPso() && isValidId(instructionId) &&
+        incoming().senderUserId == request.auth.uid &&
+        incoming().senderAppointment == myOfficialCommandAppt() &&
+        incoming().keys().hasAll(['taskId', 'taskTitle', 'kraCode', 'senderUserId', 'senderName', 'senderAppointment', 'recipientUserIds', 'recipientAppointments', 'subject', 'instructionBody', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['taskId', 'taskTitle', 'kraCode', 'senderUserId', 'senderName', 'senderAppointment', 'recipientUserIds', 'recipientAppointments', 'subject', 'instructionBody', 'attachmentSummary', 'status', 'createdAt', 'updatedAt']) &&
+        isValidOfficialInstruction(incoming()) &&
+        exists(/databases/$(database)/documents/tasks/$(incoming().taskId));
+      // Original official instructions are permanently immutable
+      allow update, delete: if false;
+
+      match /recipientStatuses/{recipientUid} {
+        allow get: if isApprovedUser() && isValidId(instructionId) && isValidId(recipientUid) && (
+          isDggoOrPso() ||
+          resource.data.recipientUserId == request.auth.uid
+        );
+        allow list: if isApprovedUser() && isValidId(instructionId) && (
+          isDggoOrPso() ||
+          resource.data.recipientUserId == request.auth.uid
+        );
+        allow create: if isDggoOrPso() && isValidId(instructionId) && isValidId(recipientUid) &&
+          incoming().instructionId == instructionId &&
+          incoming().recipientUserId == recipientUid &&
+          incoming().senderUserId == request.auth.uid &&
+          incoming().isRead == false &&
+          incoming().isAcknowledged == false &&
+          incoming().keys().hasAll(['instructionId', 'taskId', 'senderUserId', 'recipientUserId', 'recipientName', 'recipientAppointment', 'isRead', 'isAcknowledged', 'updatedAt']) &&
+          incoming().keys().hasOnly(['instructionId', 'taskId', 'senderUserId', 'recipientUserId', 'recipientName', 'recipientAppointment', 'isRead', 'readAt', 'isAcknowledged', 'acknowledgedAt', 'updatedAt']) &&
+          isValidRecipientStatus(incoming());
+        // Recipients may update ONLY their own read/acknowledge status
+        allow update: if isApprovedUser() && isValidId(instructionId) && isValidId(recipientUid) &&
+          resource.data.recipientUserId == request.auth.uid &&
+          incoming().recipientUserId == existing().recipientUserId &&
+          incoming().instructionId == existing().instructionId &&
+          isValidRecipientStatus(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'readAt', 'isAcknowledged', 'acknowledgedAt', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /responses/{responseId} {
+        allow get: if isApprovedUser() && isValidId(instructionId) && isValidId(responseId) && (
+          isDggoOrPso() ||
+          resource.data.senderUserId == request.auth.uid ||
+          request.auth.uid in resource.data.recipientUserIds
+        );
+        allow list: if isApprovedUser() && isValidId(instructionId) && (
+          isDggoOrPso() ||
+          resource.data.senderUserId == request.auth.uid ||
+          request.auth.uid in resource.data.recipientUserIds
+        );
+        allow create: if isApprovedUser() && isValidId(instructionId) && isValidId(responseId) &&
+          incoming().instructionId == instructionId &&
+          incoming().senderUserId == request.auth.uid &&
+          incoming().keys().hasAll(['instructionId', 'taskId', 'senderUserId', 'senderName', 'senderAppointment', 'body', 'recipientUserIds', 'createdAt']) &&
+          incoming().keys().hasOnly(['instructionId', 'taskId', 'senderUserId', 'senderName', 'senderAppointment', 'body', 'recipientUserIds', 'createdAt']) &&
+          isValidInstructionResponse(incoming()) && (
+            isDggoOrPso() ||
+            (exists(/databases/$(database)/documents/taskOfficialInstructions/$(instructionId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/taskOfficialInstructions/$(instructionId)).data.recipientUserIds)
+          );
+        allow update, delete: if false;
+      }
+    }
+  }
+}

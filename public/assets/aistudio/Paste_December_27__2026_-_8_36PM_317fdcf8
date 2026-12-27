@@ -1,0 +1,1592 @@
+# COMPLETE MASTER DEVELOPMENT PROMPT
+# DGGO TASK MANAGER
+## Full Web Application + Android Application (APK)
+
+You are an expert full-stack software architect, senior software developer, Firebase engineer, UI/UX designer and Android application developer.
+
+Your task is to design, develop, implement and prepare a complete, secure, production-ready application named:
+
+**DGGO TASK MANAGER**
+
+This application is intended for the Directorate of Ground Operations (DGGO) to manage organizational tasks, monitor progress, coordinate appointments, manage deadlines, verify task completion and generate management reports.
+
+I am a beginner with no programming knowledge. Therefore, build the application with clear structure, reliable functionality and beginner-friendly documentation.
+
+Do not create only a visual prototype or static demonstration. Build a functional application with a real backend, database, authentication, authorization, data persistence, notifications, reports and deployment preparation.
+
+The application must support:
+
+1. Responsive Web Application.
+2. Android Application (APK).
+3. Firebase backend.
+4. Real-time task monitoring.
+5. Secure multi-user access.
+6. Administrative management by DGGO and PSO.
+
+---
+
+# PART 1 – TECHNOLOGY AND SYSTEM ARCHITECTURE
+
+Use a modern, maintainable technology stack.
+
+### Frontend
+- React.
+- TypeScript.
+- Responsive UI.
+- Modern component-based architecture.
+- Professional design system.
+- Mobile-first responsive layout.
+
+### Backend
+- Firebase Cloud Functions.
+- Firebase Authentication.
+- Cloud Firestore.
+- Firebase Storage.
+- Firebase Cloud Messaging (FCM).
+
+### Additional Requirements
+- Firestore real-time listeners.
+- Firebase Security Rules.
+- Backend role-based authorization.
+- Secure file uploads.
+- Server-side task numbering.
+- Transaction-based updates.
+- Audit logging.
+- PDF and Excel report generation.
+- Secure email notifications where configured.
+
+Use environment variables for configuration.
+
+Never expose Firebase Admin SDK credentials, service account private keys or other backend secrets in frontend code or the Android APK.
+
+Use secure backend functions for sensitive operations.
+
+If any external service requires configuration, provide clear instructions rather than pretending that it is already connected.
+
+---
+
+# PART 2 – APPLICATION DESIGN AND BRAND IDENTITY
+
+Application Name: DGGO Task Manager.
+
+Design the application using a professional Sri Lanka Air Force-inspired visual identity.
+
+### Main Colours
+
+Primary colours:
+- Navy Blue.
+- Gold.
+- White.
+
+### Design Style
+- Professional military administration interface.
+- Clean and modern dashboard.
+- Simple navigation.
+- Clear information hierarchy.
+- Professional tables and progress indicators.
+- Easy-to-read typography.
+- Consistent icons.
+- Responsive layouts.
+
+Avoid unnecessarily complicated screens.
+
+The application must be easy to operate for senior officers and staff officers.
+
+### Main Navigation
+
+Provide these main navigation sections:
+
+1. Dashboard.
+2. Tasks.
+3. Reports.
+4. Notifications.
+5. Profile.
+
+Provide a separate Admin Panel visible only to authorized Super Administrators.
+
+---
+
+# PART 3 – DARK MODE AND LIGHT MODE
+
+Implement a complete dual-theme system.
+
+Provide three theme options:
+
+1. Light Mode.
+2. Dark Mode.
+3. System Default.
+
+### Light Mode
+- White or very light grey background.
+- Navy Blue navigation.
+- White cards.
+- Dark text.
+- Gold highlights.
+- Subtle grey borders.
+
+### Dark Mode
+- Deep Navy Blue background.
+- Darker Navy Blue navigation.
+- Slightly lighter Navy Blue cards.
+- White primary text.
+- Light grey secondary text.
+- Gold highlights.
+
+### Theme Requirements
+- Add a theme selector in Profile or Settings.
+- Provide an easy theme toggle in the main interface.
+- Save each user's theme preference in Firestore.
+- Restore the user's selected theme after login.
+- Follow device settings when System Default is selected.
+- Allow theme switching without refreshing or logging out.
+- Apply the selected theme to all screens, forms, tables, reports, charts, dialogs and notifications.
+- Ensure sufficient colour contrast.
+
+Both Web and Android versions must support the same theme system.
+
+---
+
+# PART 4 – USER ROLES AND PERMISSIONS
+
+Create a secure role-based access control system.
+
+There are two equal Super Administrators:
+
+1. DGGO – Director General Ground Operations.
+2. PSO – Personal Staff Officer.
+
+Both must have equal administrative authority.
+
+### SUPER_ADMIN – DGGO and PSO
+
+Both DGGO and PSO must be able to:
+
+- View all organizational tasks.
+- Create new tasks.
+- Edit tasks.
+- Assign tasks to appointments.
+- Assign multiple officers to one task.
+- View all progress updates.
+- Update any task's progress percentage.
+- Change any task's status.
+- Officially mark tasks as COMPLETED.
+- Reopen completed tasks when necessary.
+- Manage deadlines.
+- Approve or reject deadline extensions.
+- Verify task completion.
+- Manage users.
+- Approve registrations.
+- Manage appointments.
+- Manage KRA categories.
+- Upload official task documents.
+- Import tasks from documents.
+- Generate reports.
+- View audit logs.
+- Manage notifications.
+- Configure application settings.
+
+Neither DGGO nor PSO should have lower authority than the other.
+
+### DIRECTOR
+
+Directors can:
+- View organizational tasks and reports according to their permissions.
+- View tasks assigned to their appointment.
+- View shared tasks.
+- Update progress on tasks assigned to them.
+- Submit feedback.
+- Request deadline extensions.
+- Upload supporting documents.
+
+### STAFF OFFICER
+
+Staff Officers can:
+- View organizational tasks and reports according to their permissions.
+- View tasks assigned to their appointment.
+- View shared tasks.
+- Update progress on tasks assigned to them.
+- Submit feedback.
+- Request deadline extensions.
+- Upload supporting documents.
+
+### IMPORTANT PERMISSION RULE
+
+Directors and Staff Officers must only update tasks to which their appointment or user account has been assigned.
+
+All permissions must be enforced on the backend and through Firestore Security Rules.
+
+Hiding buttons in the frontend is not sufficient security.
+
+---
+
+# PART 5 – FIRST ADMINISTRATOR SETUP
+
+The first administrator must be PSO.
+
+Implement a secure one-time bootstrap process.
+
+### Initial Setup
+
+1. Configure the Firebase project.
+2. Create the first PSO Super Administrator through a secure Firebase Admin SDK backend provisioning process.
+3. PSO must be able to log in without requiring prior approval.
+4. PSO configures the official appointment list.
+5. PSO creates or approves the DGGO Super Administrator account.
+6. DGGO logs in with equal Super Administrator authority.
+7. Other Directors and Staff Officers register.
+8. Their accounts remain pending until approved by PSO or DGGO.
+
+Never allow public registration with a self-selected Super Administrator role.
+
+The first PSO provisioning process must be one-time only and securely protected.
+
+Do not create a publicly accessible admin registration endpoint.
+
+---
+
+# PART 6 – REGISTRATION AND USER MANAGEMENT
+
+Create a registration screen.
+
+Required fields:
+
+- Full Name.
+- Personal Email Address.
+- Appointment.
+- Contact Number (optional).
+- Password.
+- Confirm Password.
+
+### Appointment Selection
+
+The appointment dropdown must be dynamically loaded from Firestore.
+
+Users must not be allowed to select their system role.
+
+The system role must be assigned by the backend or an authorized administrator.
+
+### Registration Approval
+
+After registration:
+- Account status must be PENDING APPROVAL.
+- User cannot access protected task data until approved.
+- PSO and DGGO receive a registration notification.
+- Either PSO or DGGO can approve or reject the registration.
+- Approved users can log in.
+- Rejected registrations must retain an appropriate administrative record.
+
+Provide:
+- Login.
+- Logout.
+- Forgot Password.
+- Password Reset.
+- Account Approval Status.
+- Profile Management.
+
+Automatically identify the authenticated user in every action.
+
+Do not ask users to manually enter their identity when submitting progress updates or feedback.
+
+---
+
+# PART 7 – OFFICIAL APPOINTMENT STRUCTURE
+
+Preconfigure the following official appointments.
+
+Store the full appointment name and abbreviation separately in Firestore.
+
+### Senior Management
+
+1. Director General Ground Operations – DGGO.
+2. Director Ground Operations Personnel and Planning – DGO P&P.
+3. Director Force Protection – DFP.
+4. Director Special Operations – DSO.
+
+### Staff Officers
+
+5. Staff Officer Ground Operations 1 – SOGO 1.
+6. Staff Officer Ground Operations 2 – SOGO 2.
+7. Staff Officer Ground Operations 3 – SOGO 3.
+8. Staff Officer Ground Operations 4 – SOGO 4.
+9. Staff Officer Ground Operations 5 – SOGO 5.
+10. Staff Officer Ground Operations 6 – SOGO 6.
+11. Staff Officer Ground Operations 7 – SOGO 7.
+12. Staff Officer Ground Operations 8 – SOGO 8.
+
+### Recruiting
+
+13. Recruiting Coordinating Officer Directorate of Ground Operations – Rec Co DofGO.
+
+### Personal Staff Officer
+
+14. Personal Staff Officer – PSO.
+
+PSO and DGGO must have the SUPER_ADMIN system role.
+
+The appointment and system role must be stored separately.
+
+The PSO appointment must not be confused with the Super Administrator system role.
+
+### Appointment Management
+
+PSO and DGGO can:
+- Add appointments.
+- Edit appointment names.
+- Edit abbreviations.
+- Activate or deactivate appointments.
+- Manage appointment assignments.
+- View appointment-wise task statistics.
+
+Prevent duplicate appointment records.
+
+Do not hardcode the appointment list only in the frontend.
+
+The appointment list must be dynamically managed through Firestore.
+
+Do not automatically grant Rec Co DofGO administrative permissions. Its system role must be assigned through authorized user management.
+
+---
+
+# PART 8 – KRA MANAGEMENT
+
+Create eight KRA categories:
+
+- KRA 1.
+- KRA 2.
+- KRA 3.
+- KRA 4.
+- KRA 5.
+- KRA 6.
+- KRA 7.
+- KRA 8.
+
+The original KRA descriptions and associated task descriptions must be imported from the official source documents provided by the user.
+
+IMPORTANT:
+
+- Do not invent KRA descriptions.
+- Do not rewrite official KRA descriptions.
+- Do not change the original meaning.
+- Preserve the original wording as supplied.
+- Allow PSO and DGGO to manage KRA information through the Admin Panel.
+
+If the official KRA source file has not yet been provided, create the KRA structure with temporary empty descriptions and clearly identify the information that requires import.
+
+Do not fabricate official data.
+
+---
+
+# PART 9 – TASK CREATION AND TASK NUMBERING
+
+Only DGGO and PSO can create, edit and administer organizational tasks.
+
+### Automatic Task Numbering
+
+Use the following task numbering format:
+
+- TSK-1.
+- TSK-2.
+- TSK-3.
+- TSK-4.
+- TSK-5.
+- TSK-6.
+
+Continue sequentially.
+
+DO NOT use KRA-based task IDs such as:
+- KRA-01.
+- KRA-001.
+- KRA-1-01.
+
+Task numbering must be independent of KRA categories.
+
+### Task Numbering Requirements
+
+- Generate IDs automatically through a secure backend function.
+- Use an atomic Firestore transaction or another reliable server-side counter mechanism.
+- Prevent duplicate task IDs.
+- Never reset the counter when a task is completed, archived or deleted.
+- Do not generate different IDs for shared assignments.
+- Preserve existing task records when migrating from the old numbering format.
+
+Every task must have one unique official Task ID.
+
+### Task Creation Fields
+
+Provide the following fields:
+
+1. Task ID – automatically generated.
+2. KRA Category.
+3. Task Title.
+4. Original Task Description.
+5. Assigned Appointment(s).
+6. Supporting Officers (optional).
+7. Date Assigned.
+8. Original Target Date.
+9. Priority.
+10. Expected Output.
+11. Evidence Required (optional).
+12. Remarks / Instructions (optional).
+
+IMPORTANT:
+
+Do not include a field named Primary Responsible Officer.
+
+Do not use the label PSO Remarks.
+
+Use the label Remarks / Instructions where appropriate.
+
+### Multiple Appointment Assignment
+
+A single task may be assigned to multiple appointments.
+
+For example:
+- SOGO 1.
+- SOGO 2.
+- DFP.
+
+All assigned appointments must see the same task.
+
+The task must exist only once in the database.
+
+Use separate assignment references or an equivalent normalized structure.
+
+Do not create duplicate task records for different assigned appointments.
+
+---
+
+# PART 10 – SHARED TASK PROGRESS SYSTEM
+
+This is one of the most important features.
+
+A task assigned to multiple officers must have ONE shared official progress percentage.
+
+Example:
+
+Task TSK-15 is assigned to SOGO 1 and SOGO 2.
+
+Initial progress: 20%.
+
+SOGO 1 updates the task to 40%.
+
+Both SOGO 1 and SOGO 2 must immediately see 40%.
+
+Later, SOGO 2 updates the task to 65%.
+
+Both SOGO 1 and SOGO 2 must immediately see 65%.
+
+The PSO and DGGO dashboards must also show 65%.
+
+### IMPORTANT RULES
+
+- Store one authoritative progress percentage on the task record.
+- Do not store independent official progress percentages for each assigned officer.
+- Do not average individual officer percentages.
+- Do not add percentages together.
+- All assigned participants must see the same official task percentage.
+- Use Firestore real-time listeners to synchronize updates.
+
+### Progress History
+
+Although the task has one shared percentage, preserve every update as a separate historical record.
+
+Each history record should include:
+
+- Task ID.
+- Previous Progress.
+- New Progress.
+- Updated By.
+- User Full Name.
+- Appointment.
+- Timestamp.
+- Work Completed (optional).
+- Outstanding Work (optional).
+- Progress Remarks (optional).
+- Next Action (optional).
+- Supporting Evidence (optional).
+
+Protect concurrent updates with Firestore transactions and version checks.
+
+If conflicting submissions occur, preserve the submitted history and avoid silently overwriting data.
+
+---
+
+# PART 11 – SIMPLE PROGRESS UPDATE FORM
+
+Make the progress update process simple.
+
+Do not make it unnecessarily complicated.
+
+### Progress Update Fields
+
+1. Progress Percentage (0–100%).
+2. Task Status.
+3. Progress Remarks (OPTIONAL).
+4. Work Completed (OPTIONAL).
+5. Outstanding Work (OPTIONAL).
+6. Next Action (OPTIONAL).
+7. Supporting Documents (OPTIONAL).
+
+### CRITICAL REQUIREMENT
+
+Progress Remarks MUST NOT be mandatory.
+
+Do not force users to enter an explanation every time they update progress.
+
+A user must be able to update the percentage and save without entering remarks.
+
+Work Completed, Outstanding Work, Next Action and Supporting Documents must also be optional.
+
+Only require the essential information necessary for a valid update.
+
+Provide a clear Save Progress button.
+
+Show a success confirmation after the backend confirms that the update was saved.
+
+---
+
+# PART 12 – TASK STATUS MANAGEMENT
+
+Provide the following task statuses:
+
+1. NOT STARTED.
+2. IN PROGRESS.
+3. PENDING.
+4. ON HOLD.
+5. BLOCKED.
+6. COMPLETED.
+
+PSO and DGGO must be able to change any task to an appropriate status.
+
+Assigned officers can update their task progress and submit progress information according to their permissions.
+
+### Status Display
+
+Use clear visual indicators.
+
+- NOT STARTED – Grey.
+- IN PROGRESS – Blue.
+- PENDING – Orange.
+- ON HOLD – Amber.
+- BLOCKED – Red.
+- COMPLETED – Green.
+
+Keep RAG status separate from task status.
+
+### RAG Status
+
+- GREEN – ON TRACK.
+- AMBER – AT RISK.
+- RED – DELAYED / CRITICAL.
+
+Overdue status must also be displayed clearly.
+
+Do not confuse RAG indicators with task completion status.
+
+---
+
+# PART 13 – OFFICIAL TASK COMPLETION AUTHORITY
+
+Both PSO and DGGO must have full authority to officially complete any task.
+
+Provide an action labelled:
+
+MARK AS COMPLETED.
+
+When PSO or DGGO selects it:
+
+1. Show the Task ID.
+2. Show the Task Title.
+3. Ask for confirmation.
+4. Allow optional completion remarks.
+5. Set official task status to COMPLETED.
+6. Set progress to 100%.
+7. Record the administrator's identity.
+8. Record the appointment.
+9. Record the date and time.
+10. Preserve the complete progress history.
+
+### Important Distinction
+
+An officer reporting 100% progress is not the same as official completion.
+
+Use two concepts:
+
+OFFICER-REPORTED COMPLETION:
+An assigned officer reports that the task has reached 100%.
+
+OFFICIALLY COMPLETED:
+PSO or DGGO verifies and officially marks the task as COMPLETED.
+
+An officer's 100% progress update must not automatically change the official status to COMPLETED.
+
+Only PSO or DGGO can officially verify and complete the task.
+
+### Reopening Tasks
+
+PSO or DGGO must be able to reopen an officially completed task.
+
+When reopened:
+- Preserve the previous completion record.
+- Record who reopened it.
+- Record the date and time.
+- Allow the official status to change.
+- Record the new progress value if it changes.
+- Notify relevant assigned officers.
+
+Do not delete previous completion history.
+
+---
+
+# PART 14 – KRA-WISE PROGRESS DASHBOARD
+
+Create a dedicated KRA Progress section.
+
+Display eight separate clickable cards:
+
+KRA 1, KRA 2, KRA 3, KRA 4, KRA 5, KRA 6, KRA 7 and KRA 8.
+
+Each card must show:
+
+- KRA number.
+- Original KRA description.
+- Total Tasks.
+- Completed Tasks.
+- In Progress Tasks.
+- Pending Tasks.
+- On Hold Tasks.
+- Blocked Tasks.
+- Overdue Tasks.
+- Overall Progress Percentage.
+- Visual Progress Bar.
+
+### Clicking a KRA
+
+When the user clicks KRA 1, open the KRA 1 details page.
+
+Show every task belonging to KRA 1 separately.
+
+For example:
+
+KRA 1:
+- TSK-1 – Task Title.
+- TSK-5 – Task Title.
+- TSK-9 – Task Title.
+
+Do the same for KRA 2 through KRA 8.
+
+### Individual Task Details
+
+When a user clicks an individual task, show:
+
+- Task ID.
+- Task Title.
+- KRA.
+- Original Task Description.
+- Assigned Appointments.
+- Current Progress.
+- Current Status.
+- RAG Status.
+- Target Date.
+- Approved Revised Target Date.
+- Progress History.
+- Completion History.
+- Feedback.
+- Supporting Documents.
+- Deadline Extension History.
+
+### Overall KRA Progress Calculation
+
+Calculate KRA progress using the arithmetic average of the official progress percentages of its distinct active tasks.
+
+Formula:
+
+KRA Progress = Sum of Progress Percentages of Active Tasks / Number of Active Tasks.
+
+Count each shared task only once.
+
+Exclude deleted or cancelled tasks.
+
+Do not exclude ordinary pending or on-hold tasks from the calculation.
+
+If there are no active tasks, display 0% and clearly indicate that no tasks are currently assigned.
+
+Recalculate automatically whenever a task progress percentage changes.
+
+Clearly document the calculation method.
+
+---
+
+# PART 15 – APPOINTMENT-WISE DASHBOARD
+
+Create separate clickable appointment cards.
+
+Display:
+
+- DGGO.
+- DGO P&P.
+- DFP.
+- DSO.
+- SOGO 1.
+- SOGO 2.
+- SOGO 3.
+- SOGO 4.
+- SOGO 5.
+- SOGO 6.
+- SOGO 7.
+- SOGO 8.
+- Rec Co DofGO.
+- PSO.
+
+Each appointment card should show:
+
+- Total Tasks.
+- Completed.
+- In Progress.
+- Pending.
+- On Hold.
+- Blocked.
+- Overdue.
+- Attention Required.
+- Progress Percentage.
+
+When a user clicks an appointment, open that appointment's task list.
+
+Show only tasks assigned to that appointment in the appointment-specific view.
+
+If a task is shared with another appointment, show the same Task ID and the same official progress percentage.
+
+Do not create duplicate task records.
+
+### Officer Login Dashboard
+
+When a user logs in:
+
+- Identify their appointment automatically.
+- Load their appointment dashboard.
+- Display tasks assigned to their appointment.
+- Display tasks where they have been added as a supporting officer, where appropriate.
+- Display their relevant notifications.
+- Display their pending actions.
+
+Do not require users to manually select their appointment.
+
+---
+
+# PART 16 – TASK FILTERS AND SEARCH
+
+Provide a simple search and filter system.
+
+Users with appropriate access must be able to filter by:
+
+- Task ID.
+- Task Title.
+- Task Description.
+- KRA.
+- Appointment.
+- Assigned Officer.
+- Task Status.
+- RAG Status.
+- Priority.
+- Target Date.
+- Date Range.
+
+Provide a clear Reset Filters option.
+
+Search results must respect user permissions.
+
+---
+
+# PART 17 – DEADLINE EXTENSION MANAGEMENT
+
+Assigned officers must be able to request deadline extensions.
+
+### Extension Request Fields
+
+- Task ID.
+- Current Target Date.
+- Requested New Target Date.
+- Reason for Extension (required for a new request).
+- Outstanding Work (optional).
+- Proposed Completion Plan (optional).
+
+### Approval Process
+
+PSO or DGGO can:
+
+- Approve.
+- Reject.
+- Request Clarification.
+
+Only one Super Administrator approval is required.
+
+### Deadline Rules
+
+- Original Target Date must never be overwritten.
+- Preserve the original deadline permanently.
+- If approved, record the new active target date.
+- Maintain chronological deadline history.
+- Preserve all previous extension decisions.
+- If rejected, retain the existing active target date.
+- Record the administrator's identity and decision date.
+- Notify relevant participants.
+
+Display both the original target date and approved revised target date.
+
+Maintain overdue history even when an extension is approved.
+
+---
+
+# PART 18 – FEEDBACK SYSTEM
+
+Provide a separate feedback function.
+
+Assigned officers and authorized participants can submit task-related feedback.
+
+Feedback fields:
+
+- Task ID.
+- Feedback Text.
+- Submitted By.
+- Appointment.
+- Date and Time.
+
+Feedback must be stored as a separate historical record.
+
+Feedback must not automatically change progress percentage or task status.
+
+Notify PSO, DGGO and relevant assigned participants according to notification rules.
+
+---
+
+# PART 19 – NOTIFICATION SYSTEM
+
+Implement real-time in-app notifications.
+
+Use Firebase Cloud Messaging for supported push notifications.
+
+### Notification Events
+
+Notify relevant users when:
+
+- A new task is assigned.
+- A task is updated.
+- Progress percentage changes.
+- Task status changes.
+- Feedback is submitted.
+- A deadline extension is requested.
+- A deadline extension is approved or rejected.
+- A task is officially completed.
+- A completed task is reopened.
+- An approaching deadline requires attention.
+- A task becomes overdue.
+- A new user registers.
+- A user account is approved or rejected.
+
+### Task Activity Notifications
+
+Whenever an assigned officer performs an action on a shared task:
+
+- Notify DGGO.
+- Notify PSO.
+- Notify the other assigned participants.
+- Do not notify the person who performed the action.
+- Do not notify unrelated appointments.
+- Prevent duplicate notifications.
+
+Each notification should include:
+
+- Task ID.
+- Task Title.
+- Officer Name.
+- Appointment.
+- Activity Type.
+- Previous Progress, where relevant.
+- New Progress, where relevant.
+- Short Activity Summary.
+- Timestamp.
+- Link to the relevant task.
+
+Provide:
+
+- Unread count.
+- Read/Unread status.
+- Notification history.
+- Notification filters.
+- Direct navigation to the task.
+
+The backend must determine the correct notification recipients.
+
+---
+
+# PART 20 – DOCUMENT UPLOAD AND OFFICIAL TASK IMPORT
+
+PSO and DGGO must be able to upload official task instructions and documents.
+
+Support:
+
+- PDF.
+- DOCX.
+- XLSX.
+- XLS.
+
+Provide two task creation methods:
+
+1. Manual Task Creation.
+2. Upload Official Task Document.
+
+### Document Import Process
+
+When an administrator uploads an official document:
+
+1. Upload the original file securely to Firebase Storage.
+2. Extract document text and tables through an appropriate backend process.
+3. Support OCR for scanned PDFs where required.
+4. Identify potential task descriptions.
+5. Identify KRA information where available.
+6. Identify appointment information where available.
+7. Present extracted information in an editable preview.
+8. Allow the administrator to review and correct the extracted data.
+9. Allow assignment of appointments.
+10. Flag missing or unclear information.
+11. Detect possible duplicate imports.
+12. Allow confirmation before publishing.
+13. Generate TSK task numbers only after successful confirmation.
+14. Save the official tasks in Firestore.
+15. Notify assigned officers.
+16. Record the complete import operation in the audit log.
+
+### Important Import Rules
+
+- Never invent missing task information.
+- Preserve original official task wording.
+- Do not publish unverified extracted tasks.
+- Do not create duplicate tasks.
+- Keep the original uploaded document securely stored.
+- Maintain an import history.
+
+Provide Admin Panel sections:
+
+- Create Task.
+- Upload Official Task Document.
+- Import History.
+- Uploaded Documents.
+- Review Import Errors.
+- Confirm and Publish.
+
+When implementing the official KRA and appointment data import, request the relevant official PDF or Excel documents from the user.
+
+---
+
+# PART 21 – MAIN DASHBOARD
+
+Create a professional organizational dashboard.
+
+Display:
+
+### Summary Cards
+- Total Tasks.
+- Completed Tasks.
+- In Progress Tasks.
+- Pending Tasks.
+- Not Started Tasks.
+- On Hold Tasks.
+- Blocked Tasks.
+- Overdue Tasks.
+- Tasks Requiring Attention.
+
+### Additional Dashboard Sections
+
+- Overall Completion Percentage.
+- KRA-wise Progress.
+- Appointment-wise Progress.
+- Upcoming Deadlines.
+- Overdue Tasks.
+- Critical Tasks.
+- Recently Updated Tasks.
+- Recent Activities.
+
+All statistics must come from real Firestore data.
+
+Do not use hardcoded sample numbers in production.
+
+Clicking a summary card should open the relevant filtered task list.
+
+---
+
+# PART 22 – REPORTS AND EXPORTS
+
+Provide a dedicated Reports section.
+
+### Weekly Progress Report
+
+Include:
+
+- Reporting Period.
+- Total Tasks.
+- Completed This Week.
+- Ongoing Tasks.
+- Outstanding Tasks.
+- Overdue Tasks.
+- Pending Tasks.
+- On Hold Tasks.
+- Blocked Tasks.
+- Appointment-wise Progress.
+- KRA-wise Progress.
+- Critical Issues.
+- Recent Feedback.
+- Upcoming Deadlines.
+- Next Week Actions.
+
+### Additional Reports
+
+- KRA-wise Report.
+- Appointment-wise Report.
+- Task Completion Report.
+- Overdue Task Report.
+- Task History Report.
+- Deadline Extension Report.
+- Officer Activity Report.
+
+Provide:
+
+- PDF Export.
+- Excel Export.
+
+Reports must use actual authorized data.
+
+Include report generation date and reporting period.
+
+Do not count a task as completed until it is officially marked COMPLETED by DGGO or PSO.
+
+---
+
+# PART 23 – AUDIT LOGS
+
+Create an immutable audit logging system.
+
+Record:
+
+- User ID.
+- Full Name.
+- Email.
+- Appointment.
+- Task ID.
+- Action Type.
+- Previous Value.
+- New Value.
+- Date and Time.
+- Relevant Reference Information.
+
+Record activities including:
+
+- Task Creation.
+- Task Editing.
+- Task Assignment.
+- Progress Updates.
+- Status Changes.
+- Feedback.
+- Document Uploads.
+- Deadline Extension Requests.
+- Deadline Decisions.
+- Completion Verification.
+- Task Reopening.
+- User Registration.
+- User Approval.
+- User Role Changes.
+- Appointment Changes.
+
+Ordinary users must not be able to edit or delete audit records.
+
+Audit records must be generated through trusted backend functions.
+
+PSO and DGGO must have access to the audit history.
+
+---
+
+# PART 24 – ADMIN PANEL
+
+Create a separate Admin Panel visible only to DGGO and PSO.
+
+Provide the following sections:
+
+1. User Management.
+2. Registration Approvals.
+3. Appointment Management.
+4. KRA Management.
+5. Task Management.
+6. Shared Task Assignments.
+7. Progress Monitoring.
+8. Official Task Completion.
+9. Deadline Extension Approvals.
+10. Document Import.
+11. Uploaded Documents.
+12. Reports.
+13. Audit Logs.
+14. Notifications.
+15. Application Settings.
+
+Both Super Administrators must have equal access to these functions.
+
+---
+
+# PART 25 – DATABASE STRUCTURE
+
+Design a scalable Firestore database.
+
+Use well-organized collections such as:
+
+- users
+- appointments
+- kras
+- tasks
+- taskAssignments
+- progressHistory
+- feedback
+- deadlineExtensions
+- notifications
+- auditLogs
+- uploadedDocuments
+- importBatches
+- applicationSettings
+- counters
+
+### Task Record
+
+A task record should include fields such as:
+
+- taskId
+- kraId
+- title
+- description
+- assignedAppointmentIds
+- supportingOfficerIds
+- dateAssigned
+- originalTargetDate
+- activeTargetDate
+- priority
+- expectedOutput
+- evidenceRequired
+- remarksInstructions
+- progressPercentage
+- status
+- ragStatus
+- createdBy
+- createdAt
+- updatedAt
+- completionDetails
+- version
+
+Do not include a Primary Responsible Officer field.
+
+### Progress History Record
+
+Each update must be saved separately.
+
+Never overwrite previous progress history.
+
+### Shared Task Records
+
+One task must have one authoritative task record.
+
+Assignment links must not duplicate task records.
+
+### Security
+
+Use Firestore Security Rules and trusted Cloud Functions to enforce access.
+
+Protect administrative operations.
+
+Validate all inputs on the backend.
+
+Use transactions for task numbering and concurrent progress updates.
+
+---
+
+# PART 26 – ANDROID APPLICATION AND APK DISTRIBUTION
+
+The application must be prepared for Android distribution.
+
+Use a suitable Android packaging approach such as Capacitor with the existing React application, or another reliable supported approach.
+
+The Android application must:
+
+- Use the name DGGO Task Manager.
+- Have an official application icon.
+- Use the same Navy Blue, Gold and White identity.
+- Support Dark Mode and Light Mode.
+- Connect to the production Firebase backend.
+- Support secure login.
+- Support task monitoring.
+- Support progress updates.
+- Support notifications.
+- Support document viewing and permitted uploads.
+- Work on supported Android phones and tablets.
+
+### APK Requirements
+
+Generate a signed release APK.
+
+Provide a clear process to:
+
+1. Configure the Android project.
+2. Build the release APK.
+3. Sign the APK.
+4. Test installation.
+5. Upload the APK to a secure distribution location.
+6. Share the download link with authorized users.
+
+Create an Application Distribution Page with:
+
+- Application Name.
+- Application Logo.
+- Application Description.
+- Web Application Access Link.
+- Download Android APK Button.
+- Current Version.
+- Release Date.
+- Installation Instructions.
+
+IMPORTANT:
+
+Do not display a fake APK download button or invented download link.
+
+Only enable APK downloading after a valid signed release APK has actually been generated and uploaded.
+
+If the current Google AI Studio environment cannot directly generate, sign or host an APK, generate the complete Android packaging project and provide beginner-friendly Windows instructions for completing these steps.
+
+Do not claim an APK has been generated until the actual build succeeds.
+
+---
+
+# PART 27 – WEB APPLICATION DEPLOYMENT
+
+Prepare the application for secure production deployment.
+
+Use Firebase Hosting or another appropriate hosting service.
+
+Provide:
+
+- Production build.
+- Hosting configuration.
+- Firebase configuration instructions.
+- Security Rules deployment instructions.
+- Cloud Functions deployment instructions.
+- Environment configuration.
+- Database indexes where required.
+- Production testing instructions.
+
+The web application must have a shareable URL.
+
+Only authorized users with approved accounts can access protected information.
+
+---
+
+# PART 28 – DATA PROTECTION AND SECURITY
+
+This application handles official organizational task information.
+
+Apply appropriate security controls.
+
+Requirements:
+
+- Secure authentication.
+- Role-based authorization.
+- Backend validation.
+- Firestore Security Rules.
+- Secure Storage Rules.
+- Protected administrative operations.
+- Secure file upload validation.
+- Audit logging.
+- No public access to confidential task data.
+- No public access to uploaded official documents.
+- No hardcoded administrator credentials.
+- No exposed service account keys.
+- No client-side-only permission enforcement.
+- No unauthorized role escalation.
+
+Only authorized users must be able to view or modify protected information.
+
+---
+
+# PART 29 – USER EXPERIENCE AND SIMPLICITY
+
+Keep the application simple and intuitive.
+
+Do not overload users with unnecessary forms.
+
+Use:
+- Clear buttons.
+- Simple forms.
+- Search and filters.
+- Easy navigation.
+- Clear status indicators.
+- Visual progress bars.
+- Confirmation dialogs for important actions.
+- Helpful error messages.
+- Success messages.
+- Mobile-friendly layouts.
+
+Remember:
+
+Progress Remarks are optional.
+
+Work Completed is optional.
+
+Outstanding Work is optional.
+
+Next Action is optional.
+
+Supporting Documents are optional.
+
+Do not make progress updates unnecessarily difficult.
+
+---
+
+# PART 30 – DEVELOPMENT AND TESTING REQUIREMENTS
+
+Develop the system in a structured sequence.
+
+### Stage 1 – Foundation
+- React and TypeScript project.
+- Firebase connection.
+- Authentication.
+- User registration.
+- User approval.
+- PSO bootstrap.
+- DGGO and PSO Super Administrator permissions.
+
+### Stage 2 – Organizational Structure
+- Appointment management.
+- KRA 1–8.
+- User profiles.
+- Role management.
+
+### Stage 3 – Task Management
+- Automatic TSK numbering.
+- Task creation.
+- Appointment assignments.
+- Shared tasks.
+- Task details.
+- Task search and filters.
+
+### Stage 4 – Progress and Completion
+- Simple progress updates.
+- Optional remarks.
+- Shared progress synchronization.
+- Progress history.
+- Task status management.
+- Official completion by PSO and DGGO.
+- Reopening completed tasks.
+
+### Stage 5 – Monitoring
+- KRA-wise dashboard.
+- Appointment-wise dashboard.
+- Main dashboard.
+- Notifications.
+- Deadline extensions.
+- Feedback.
+
+### Stage 6 – Reports and Administration
+- Weekly reports.
+- PDF and Excel exports.
+- Document import.
+- Audit logs.
+- Admin Panel.
+
+### Stage 7 – Themes and Mobile
+- Dark Mode.
+- Light Mode.
+- System Default.
+- Responsive web design.
+- Android packaging.
+
+### Stage 8 – Deployment
+- Firebase production setup.
+- Security Rules.
+- Cloud Functions.
+- Web deployment.
+- Signed APK generation.
+- Final testing.
+
+---
+
+# PART 31 – REQUIRED TEST SCENARIOS
+
+Before declaring the application complete, test all important workflows.
+
+### Authentication
+- PSO first login.
+- DGGO login.
+- Director registration.
+- Staff Officer registration.
+- Registration approval.
+- Rejected registration.
+- Password reset.
+
+### Task Management
+- Create a task.
+- Generate TSK-1.
+- Generate subsequent unique task IDs.
+- Assign one task to multiple appointments.
+- Verify only one task record exists.
+- Verify the task appears in all assigned appointment dashboards.
+
+### Shared Progress
+- Assign TSK-15 to SOGO 1 and SOGO 2.
+- SOGO 1 updates progress to 40%.
+- Verify both appointments display 40%.
+- SOGO 2 updates progress to 65%.
+- Verify both appointments display 65%.
+- Verify PSO and DGGO also see 65%.
+- Verify both updates remain in history.
+
+### Optional Remarks
+- Submit a progress update with empty remarks.
+- Verify the update saves successfully.
+- Change status without remarks.
+- Verify it saves successfully.
+
+### Completion
+- Officer reports 100%.
+- Verify the task is not automatically officially completed.
+- PSO marks the task COMPLETED.
+- Verify status becomes COMPLETED and progress becomes 100%.
+- Verify completion identity and timestamp are recorded.
+- DGGO reopens the task.
+- Verify previous completion history remains available.
+
+### KRA Dashboard
+- Open KRA 1.
+- Verify its individual tasks.
+- Open an individual task.
+- Verify its details and history.
+- Repeat for KRA 2–8.
+- Verify shared tasks are counted only once in KRA statistics.
+
+### Appointment Dashboard
+- Open SOGO 1 dashboard.
+- Verify assigned tasks.
+- Open SOGO 2 dashboard.
+- Verify shared task consistency.
+- Verify officers cannot modify tasks outside their permissions.
+
+### Notifications
+- Verify the correct participants receive updates.
+- Verify the actor does not receive their own activity notification.
+- Verify unrelated appointments do not receive task notifications.
+- Verify duplicate notifications are prevented.
+
+### Reports
+- Generate a weekly report.
+- Export PDF.
+- Export Excel.
+- Verify actual task information.
+- Verify only officially completed tasks are counted as completed.
+
+### Android and Web
+- Test the responsive web application.
+- Test Dark Mode.
+- Test Light Mode.
+- Test Android installation.
+- Test Android login.
+- Test task updates.
+- Test notifications.
+- Test APK download from the distribution page.
+
+---
+
+# PART 32 – IMPORTANT IMPLEMENTATION INSTRUCTIONS
+
+Follow these instructions throughout development:
+
+1. Build the actual functional application, not a static mockup.
+2. Preserve all existing project features when updating the application.
+3. Do not remove previously implemented functionality.
+4. Do not invent official KRA descriptions or task instructions.
+5. Do not include a Primary Responsible Officer field anywhere in new task creation or management screens.
+6. Do not use KRA-based task IDs.
+7. Use TSK-1, TSK-2, TSK-3 and continue sequentially.
+8. Do not make Progress Remarks mandatory.
+9. Keep one shared official progress percentage per task.
+10. Do not create duplicate records for shared tasks.
+11. PSO and DGGO must have equal Super Administrator authority.
+12. Both PSO and DGGO must be able to update any task and officially mark it COMPLETED.
+13. Preserve all historical progress and completion records.
+14. Implement real backend authorization.
+15. Do not fabricate notifications, reports, task records or download links.
+16. Use real Firestore data.
+17. Test all important user workflows.
+18. Do not claim that a feature works until it has been implemented and tested.
+19. Clearly identify any external configuration or deployment step that still requires user action.
+20. Provide beginner-friendly instructions for Windows users.
+
+---
+
+# PART 33 – HOW TO WORK WITH ME
+
+I am a complete beginner in software development and use a Windows computer.
+
+Therefore:
+
+- Explain technical steps in simple language.
+- Do not assume that I know programming.
+- Provide complete code files when code changes are required.
+- Explain exactly which file to open.
+- Explain exactly where to paste code.
+- Explain how to save and run the project.
+- Explain how to connect Firebase.
+- Explain how to test the application.
+- Explain how to deploy the web application.
+- Explain how to generate and download the Android APK.
+
+When a required official document is missing, ask me to upload it instead of inventing its contents.
+
+When a Firebase account, project, signing key or external configuration is required, guide me through the setup.
+
+Do not expose secrets or ask me to paste private service account credentials into public frontend code.
+
+If the entire project cannot be completed in one generation, divide the implementation into clearly defined development stages. Preserve the project structure and continue from the existing code without rebuilding unrelated parts.
+
+At every stage, identify:
+- What has been implemented.
+- What is working.
+- What still needs configuration.
+- What I must do next.
+
+---
+
+# FINAL OBJECTIVE
+
+Deliver a complete, secure and professional DGGO Task Manager system that enables the Directorate of Ground Operations to manage organizational tasks, monitor KRA 1–8, track appointment-wise progress, coordinate shared tasks, manage deadlines, receive notifications, verify official completion and generate management reports.
+
+The final system must include:
+
+1. Functional Web Application.
+2. Functional Android Application.
+3. Secure Firebase Backend.
+4. DGGO and PSO Super Administrator Accounts.
+5. Appointment Management.
+6. KRA 1–8 Monitoring.
+7. Automatic TSK Numbering.
+8. Shared Task Assignments.
+9. Shared Progress Updates.
+10. Optional Progress Remarks.
+11. Official Task Completion Control.
+12. Appointment-wise Dashboard.
+13. KRA-wise Dashboard.
+14. Notifications.
+15. Deadline Extension Management.
+16. Feedback.
+17. Document Upload and Import.
+18. Weekly Reports.
+19. PDF and Excel Exports.
+20. Audit Logs.
+21. Dark Mode and Light Mode.
+22. Web Application Deployment.
+23. Signed Android APK Build and Download.
+24. Beginner-Friendly Windows Setup and Deployment Guide.
+
+**Start by examining the existing DGGO Task Manager project and its current code. Then implement these requirements systematically, preserving existing working functionality and avoiding duplicate or conflicting implementations.**
+
+The final application must be a genuinely functional task management system, not merely a demonstration of its user interface.
